@@ -17,6 +17,10 @@ Open the CCX in Creative Cloud Desktop. Review its independent distribution warn
 
 To disable or uninstall, open Creative Cloud Desktop → Manage Plugins → Sungjin Caption Check → … and choose the corresponding action. See [Adobe’s installation guide](https://developer.adobe.com/premiere/uxp/plugins/distribution/install/).
 
+## Verification scope
+
+The 1.1.0 CCX contents matched an installed copy on macOS with Premiere Pro 27.0.0. The host registered the panel. The installed scripts were checked with two local SRTs under Node using a simulated picker and UI. Full in-host file selection, a clean reinstall and Windows compatibility remain unverified.
+
 ## Troubleshooting
 
 - Select the original first. Choosing a new original resets the comparison. Cancelling a picker keeps the previous result.

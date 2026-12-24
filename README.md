@@ -2,6 +2,8 @@
 
 [한국어 가이드](docs/ko.md) · [Try the browser checker](https://gotjr2.github.io/sungjin-studio-showcase/check.html) · [Get the CCX and install guide](https://gotjr2.github.io/sungjin-studio-showcase/guide.html#en)
 
+**Free for personal and paid editing work** · [Usage terms](NOTICE.md) · [GitHub Releases](https://github.com/gotjr2/premiere-caption-check/releases)
+
 Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then compare a revised export without changing the Premiere project or either file.
 
 ![Timing illustration. Before, two cues overlap by 200 ms and cue 2 runs at 22 characters per second. After, zero overlap and 11 characters per second.](docs/demo.gif)
@@ -10,7 +12,7 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 ## Try it in a minute
 
-1. Download [Sungjin Caption Check 1.1.0](packages/Sungjin-Caption-Check-1.1.0.ccx) using **Download raw file**. Compare its [SHA-256 checksum](packages/SHA256SUMS). The existing independent development build targets Premiere Pro **27.0+**.
+1. Download [Sungjin Caption Check 1.1.0](packages/Sungjin-Caption-Check-1.1.0.ccx) using **Download raw file**. Compare its [SHA-256 checksum](packages/SHA256SUMS). This independent build targets Premiere Pro **27.0+**.
 2. Open the CCX in Creative Cloud Desktop. Review the third-party installation prompt. Open **Window → UXP Plugins → Sungjin Caption Check** in Premiere. See [installation and removal](docs/install.md).
 3. Select **English**, set the limit to **12**, then choose **Compare example**. Expect **2 → 0 flagged cues**. To try the file picker, load [before.srt](examples/before.srt) with **Before** and [after.srt](examples/after.srt) with **After**.
 
