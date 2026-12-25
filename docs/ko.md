@@ -1,8 +1,10 @@
-# 프리미어 프로용 Sungjin Caption Check
+# 프리미어 프로용 EditNerdMan Caption Check
 
-[English](../README.md) · [설치 없이 SRT 검사](https://gotjr2.github.io/sungjin-studio-showcase/check.html) · [CCX 다운로드 안내](https://gotjr2.github.io/sungjin-studio-showcase/guide.html)
+**[설치 없이 SRT 검사](https://editnerdman.github.io/caption-tools/check.html)** · **[프리미어 패널 내려받기](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
-**개인·유료 편집 작업에 무료로 사용** · [사용 범위](../NOTICE.md) · [GitHub 릴리스](https://github.com/gotjr2/premiere-caption-check/releases)
+[English](../README.md) · [설치 안내](https://editnerdman.github.io/caption-tools/guide.html)
+
+**개인·유료 편집 작업에 무료로 사용** · [사용 범위](../NOTICE.md) · [GitHub 릴리스](https://github.com/EditNerdMan/premiere-caption-check/releases)
 
 납품 전 SRT 자막의 시간 겹침과 읽기 속도를 확인하세요. 원본과 수정본을 각각 읽어 검토할 구간이 얼마나 남았는지 보여 줍니다. 자막 파일과 프리미어 프로젝트는 변경하지 않습니다.
 
@@ -12,9 +14,9 @@
 
 ## 설치와 첫 검사
 
-1. Premiere Pro 27.0 이상을 대상으로 만든 독립 배포용 빌드입니다. [CCX 파일](../packages/Sungjin-Caption-Check-1.1.0.ccx)에서 **Download raw file**로 받고 [SHA-256](../packages/SHA256SUMS)을 대조하세요. 기존 1.1.0과 같은 파일이면 재설치할 필요가 없습니다.
+1. Premiere Pro 27.0 이상을 대상으로 만든 독립 배포용 빌드입니다. [최신 릴리스](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)에서 `EditNerdMan-Caption-Check-1.2.0.ccx`를 받고 [SHA-256](../packages/SHA256SUMS)을 대조하세요. 1.2.0은 1.1.0에서 이름과 버전만 바뀌었고 검사 기능은 같습니다. macOS 26.3의 Premiere Pro 27.0.0에 설치해 예제 파일로 실행을 확인했습니다. Windows는 확인하지 않았습니다.
 2. CCX를 열고 Creative Cloud 데스크탑 앱에서 배포자와 외부 플러그인 경고를 확인합니다. 설치가 차단된 환경에서는 브라우저 검사를 이용하세요.
-3. 프리미어 **창 → UXP 플러그인 → Sungjin Caption Check**를 엽니다. 초당 12자로 설정하고 **전후 예시**를 누릅니다. 확인 필요 2 → 0, 겹침 2 → 0, 속도 1 → 0이 표시됩니다.
+3. 프리미어 **창 → UXP 플러그인 → EditNerdMan Caption Check**를 엽니다. 초당 12자로 설정하고 **전후 예시**를 누릅니다. 확인 필요 2 → 0, 겹침 2 → 0, 속도 1 → 0이 표시됩니다.
 4. 파일로 연습하려면 [원본](../examples/before.srt)과 [수정본](../examples/after.srt)을 각각 내려받아 **원본 선택** 후 **수정본 비교**를 누릅니다. 두 문서의 문구와 구간 대응은 따로 확인하세요.
 5. 제거할 때는 Creative Cloud 데스크탑의 플러그인 관리에서 해당 제품의 더보기 메뉴를 열고 제거를 선택합니다.
 
@@ -26,4 +28,6 @@ UTF-8 SRT, 최대 1만 구간, 자바스크립트 문자열 길이 200만 단위
 
 파일은 선택 후 로컬에서 읽습니다. 오류 신고에는 재현용 가상 문장만 사용하세요. 방송 원본, 개인 연락처, 파일 경로는 올리지 마세요.
 
-[검증 범위와 설치 문제](install.md) · [사용 범위](../NOTICE.md) · [오류 신고](https://github.com/gotjr2/premiere-caption-check/issues/new/choose)
+[검증 범위와 설치 문제](install.md) · [사용 범위](../NOTICE.md) · [오류 신고](https://github.com/EditNerdMan/premiere-caption-check/issues/new/choose)
+
+[자막 사고를 잡는 과정은 유튜브 EditNerdMan에 있습니다.](https://www.youtube.com/@EditNerdMan)

@@ -55,7 +55,10 @@ test('mock UXP selection, cancellation, changed count, invalid input',async()=>{
  await open('pick',after);a.match(out(),/0 of 3/);a.doesNotMatch(out(),/Before → after/)
  await open('pick','\0');a.match(out(),/Check file/)
 })
-test('host and permissions',()=>{
- const m=JSON.parse(read('panel/manifest.json'));a.equal(m.host.app,'premierepro');a.equal(m.host.minVersion,'27.0.0')
+test('identity, host and permissions',()=>{
+ const m=JSON.parse(read('panel/manifest.json'))
+ a.equal(m.id,'studio.sungjin.captioncheck');a.equal(m.entrypoints[0].id,'sungjinCaptionCheck')
+ a.equal(m.name,'EditNerdMan Caption Check');a.equal(m.entrypoints[0].label.default,m.name);a.equal(m.version,'1.2.0')
+ a.equal(m.host.app,'premierepro');a.equal(m.host.minVersion,'27.0.0')
  a.deepEqual(m.requiredPermissions,{localFileSystem:'request'})
 })

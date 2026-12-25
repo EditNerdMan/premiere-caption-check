@@ -1,8 +1,10 @@
-# Sungjin Caption Check for Adobe Premiere Pro
+# EditNerdMan Caption Check for Adobe Premiere Pro
 
-[한국어 가이드](docs/ko.md) · [Try the browser checker](https://gotjr2.github.io/sungjin-studio-showcase/check.html) · [Get the CCX and install guide](https://gotjr2.github.io/sungjin-studio-showcase/guide.html#en)
+**[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Download the Premiere panel](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
-**Free for personal and paid editing work** · [Usage terms](NOTICE.md) · [GitHub Releases](https://github.com/gotjr2/premiere-caption-check/releases)
+[한국어 가이드](docs/ko.md) · [Install guide](https://editnerdman.github.io/caption-tools/guide.html#en)
+
+**Free for personal and paid editing work** · [Usage terms](NOTICE.md) · [GitHub Releases](https://github.com/EditNerdMan/premiere-caption-check/releases)
 
 Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then compare a revised export without changing the Premiere project or either file.
 
@@ -12,8 +14,8 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 ## Try it in a minute
 
-1. Download [Sungjin Caption Check 1.1.0](packages/Sungjin-Caption-Check-1.1.0.ccx) using **Download raw file**. Compare its [SHA-256 checksum](packages/SHA256SUMS). This independent build targets Premiere Pro **27.0+**.
-2. Open the CCX in Creative Cloud Desktop. Review the third-party installation prompt. Open **Window → UXP Plugins → Sungjin Caption Check** in Premiere. See [installation and removal](docs/install.md).
+1. Download `EditNerdMan-Caption-Check-1.2.0.ccx` from the [latest release](https://github.com/EditNerdMan/premiere-caption-check/releases/latest). Compare its [SHA-256 checksum](packages/SHA256SUMS). Version 1.2.0 was installed and run in Premiere Pro 27.0.0 on macOS 26.3. Windows is untested. This independent build targets Premiere Pro **27.0+**.
+2. Open the CCX in Creative Cloud Desktop. Review the third-party installation prompt. Open **Window → UXP Plugins → EditNerdMan Caption Check** in Premiere. See [installation and removal](docs/install.md).
 3. Select **English**, set the limit to **12**, then choose **Compare example**. Expect **2 → 0 flagged cues**. To try the file picker, load [before.srt](examples/before.srt) with **Before** and [after.srt](examples/after.srt) with **After**.
 
 | What changed? | Before | After |
@@ -27,8 +29,10 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 Six checks cover malformed timestamps, invalid duration, empty text, out-of-order starts, overlaps and reading speed. Two overlapping cues both get flagged. A cue can have multiple flags. Numbers refer to file order, starting at 1. The comparison shows counts for each file. Check changed wording, cue alignment, sync and delivery requirements separately.
 
-The panel reads selected files locally. It has no network permission, telemetry, project edits or automatic fixes. The standalone [browser checker](https://gotjr2.github.io/sungjin-studio-showcase/check.html) is a separate way to inspect an SRT.
+The panel reads selected files locally. It has no network permission, telemetry, project edits or automatic fixes. The standalone [browser checker](https://editnerdman.github.io/caption-tools/check-en.html) is a separate way to inspect an SRT.
 
-[Limits and test procedure](docs/install.md) · [Report a reproducible problem](https://github.com/gotjr2/premiere-caption-check/issues/new/choose) · [Version notes](CHANGELOG.md) · [Usage and rights](NOTICE.md)
+[Limits and test procedure](docs/install.md) · [Report a reproducible problem](https://github.com/EditNerdMan/premiere-caption-check/issues/new/choose) · [Version notes](CHANGELOG.md) · [Usage and rights](NOTICE.md)
 
-**김성진 · Sungjin Kim** — [Broadcast editing and automation](https://gotjr2.github.io/sungjin-studio-showcase/)
+**EditNerdMan** — [Broadcast editing and automation](https://editnerdman.github.io/caption-tools/)
+
+[Caption fixes on YouTube: EditNerdMan](https://www.youtube.com/@EditNerdMan)

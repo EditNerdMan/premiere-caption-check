@@ -8,7 +8,7 @@ panel=Path('panel')
 manifest=json.loads((panel/'manifest.json').read_text())
 version=manifest['version']
 pkg=Path('packages')
-ccx=pkg/('Sungjin-Caption-Check-'+version+'.ccx')
+ccx=pkg/('EditNerdMan-Caption-Check-'+version+'.ccx')
 def check(ok,what):
     if not ok: raise ValueError(what)
 check(manifest['id']=='studio.sungjin.captioncheck','Unexpected plugin ID')
