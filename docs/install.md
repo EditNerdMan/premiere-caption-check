@@ -1,25 +1,27 @@
 # Installation & verification
 
-**1.1.0 · Independent CCX build · Premiere Pro 27.0 or newer in the manifest.** This minimum is a target. Compatibility with every OS and host build has not been verified. This is an independent project by Sungjin Kim.
+**1.2.0 · Independent CCX build · Premiere Pro 27.0 or newer in the manifest.** This minimum is a target. Compatibility with every OS and host build has not been verified. This is an independent project by EditNerdMan.
 
 ## Check the download
 
 In the folder containing the downloaded CCX, run one of the following and compare the entire digest with [SHA256SUMS](../packages/SHA256SUMS).
 
-- macOS — `shasum -a 256 Sungjin-Caption-Check-1.1.0.ccx`
-- Windows PowerShell — `Get-FileHash .\Sungjin-Caption-Check-1.1.0.ccx -Algorithm SHA256`
+- macOS — `shasum -a 256 EditNerdMan-Caption-Check-1.2.0.ccx`
+- Windows PowerShell — `Get-FileHash .\EditNerdMan-Caption-Check-1.2.0.ccx -Algorithm SHA256`
 
-If the digest differs, stop. Check that you downloaded the raw CCX rather than an HTML page or the source archive. A matching digest identifies the file. It does not certify the publisher.
+If the digest differs, stop. Check that you downloaded the CCX from the [latest release](https://github.com/EditNerdMan/premiere-caption-check/releases/latest) rather than an HTML page or the source archive. A matching digest identifies the file. It does not certify the publisher.
 
 ## Install and remove
 
-Open the CCX in Creative Cloud Desktop. Review its independent distribution warning and the request to choose files. Once installed, open **Window → UXP Plugins → Sungjin Caption Check**. If the panel is absent, verify the host version and Creative Cloud’s Manage Plugins listing. Restart Premiere after saving your work. If installation is blocked, use the [web checker](https://gotjr2.github.io/sungjin-studio-showcase/check.html) or ask your administrator.
+Open the CCX in Creative Cloud Desktop. Review its independent distribution warning and the request to choose files. Once installed, open **Window → UXP Plugins → EditNerdMan Caption Check**. If the panel is absent, verify the host version and Creative Cloud’s Manage Plugins listing. Restart Premiere after saving your work. If installation is blocked, use the [web checker](https://editnerdman.github.io/caption-tools/check.html) or ask your administrator.
 
-To disable or uninstall, open Creative Cloud Desktop → Manage Plugins → Sungjin Caption Check → … and choose the corresponding action. See [Adobe’s installation guide](https://developer.adobe.com/premiere/uxp/plugins/distribution/install/).
+To disable or uninstall, open Creative Cloud Desktop → Manage Plugins → EditNerdMan Caption Check → … and choose the corresponding action. See [Adobe’s installation guide](https://developer.adobe.com/premiere/uxp/plugins/distribution/install/).
 
 ## Verification scope
 
-The 1.1.0 CCX contents matched an installed copy on macOS with Premiere Pro 27.0.0. The host registered the panel. The installed scripts were checked with two local SRTs under Node using a simulated picker and UI. Full in-host file selection, a clean reinstall and Windows compatibility remain unverified.
+Version 1.2.0 changes the displayed name and version only. The checking scripts are identical to 1.1.0. On 2026-12-26 the 1.2.0 CCX was installed on macOS 26.3 with Premiere Pro 27.0.0, after removing 1.1.0. The installed manifest, page and scripts matched this repository. In the running panel, `before.srt` and `after.srt` were chosen through the file picker. Flagged cues went from 2 to 0. Cancelling the picker kept the previous result, the English and Korean labels switched, and both SRT files were unchanged.
+
+The installation used Adobe's command-line plugin installer. The Creative Cloud Desktop prompts, a Mac that never had an earlier version, other Premiere versions and Windows remain unverified.
 
 ## Troubleshooting
 
