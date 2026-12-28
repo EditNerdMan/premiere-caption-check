@@ -13,7 +13,7 @@ if (manifest['id'] != 'com.editnerdman.captiondiff26'
         or manifest['requiredPermissions'] != {'localFileSystem': 'request'}):
     raise ValueError('Unexpected preview configuration')
 manifest.update(id='com.editnerdman.captiondiff26lab',
-                name='EditNerdMan Caption Diff 26 Lab', version='0.2.0')
+                name='EditNerdMan Caption Diff 26 Lab', version='0.2.1')
 panel, = manifest['entrypoints']
 panel.update(id='captionDiff26Lab', label={'default': 'Caption Diff 26 Lab'})
 
@@ -23,12 +23,12 @@ def sample(side):
     return json.dumps(path.read_text(encoding='utf8'))
 
 
-main = (src / 'main.js').read_text(encoding='utf8')
-start = main.index("  original='1", main.index("el('example').onclick"))
-end = main.index('  render();', start)
-main = (main[:start] + f"  original={sample('original')};\n"
-        + f"  report=diff(original,{sample('revision')});\n" + main[end:])
-main = main.replace("require('./diff.js')", "require('./align.js')")
+main = (root / 'lab26/main.js').read_text(encoding='utf8')
+for side in ('original', 'revision'):
+    marker = f'__{side.upper()}_SRT__'
+    if main.count(marker) != 1:
+        raise ValueError('Missing or duplicate sample placeholder')
+    main = main.replace(marker, sample(side))
 engine = (root / 'scripts/align.cjs').read_text(encoding='utf8')
 engine = engine.replace("require('../preview26/", "require('./")
 files = {name: (src / name).read_bytes() for name in ('index.html', 'audit.js', 'diff.js')}

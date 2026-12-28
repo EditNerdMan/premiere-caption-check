@@ -66,3 +66,13 @@ Run `python3 scripts/lab26.py build-lab` from the repository root. This experime
 Choose Demo or open [original](../examples/shift-original.srt) then [revision](../examples/shift-revision.srt). Expect 6 → 7 cues, five timing changes, one combined edit and one addition. Page 2 should show #4 shifted by +30000 / +29800 ms, the new #5 and the repeated reply moving from #5 to #6. Reverse the files to check removal and negative offsets.
 
 실험용 패널은 기존 설치본과 별도 ID를 씁니다. 예시를 누르거나 위 원본과 수정본을 순서대로 선택하세요. 두 번째 페이지에서 4번의 문구와 시간 변경, 5번 추가, 기존 5번이 6번으로 이동한 결과를 확인하세요. macOS 26.3의 Premiere Pro 26.0.2에서 실제 파일 선택창으로 두 예제를 열고 한영 전환과 세 페이지의 결과를 확인했습니다. 시퀀스는 수정하지 않습니다. Windows와 다른 버전 및 방송 본편은 검증하지 않았습니다.
+
+### File selection recovery · development build 0.2.1
+
+The source builder now produces 0.2.1. This build has simulated picker tests only. The downloadable 0.2.0 above is the build tested in Premiere. Both use the same Lab ID, so installing a development build can replace the installed Lab.
+
+- Cancel either picker to keep the current page and comparison.
+- If a revision fails, the panel hides the old report and keeps the original. Choose **Revision** again. If the original fails, start again with **Original**.
+- The message identifies which input failed and distinguishes an unreadable file, empty input, size limits and invalid format or timing. Switching languages keeps the warning visible. **Clear** resets both inputs.
+
+개발 빌드 0.2.1은 파일 선택창을 모의 시험했습니다. 위에서 내려받는 0.2.0과 ID가 같아 개발 빌드를 설치하면 기존 Lab이 교체될 수 있습니다. 선택 취소 시 현재 페이지가 유지됩니다. 수정본 오류 시 원본은 유지되므로 수정본만 다시 선택하세요. 원본 오류 시 원본부터 다시 선택하세요. 언어를 바꿔도 오류 안내는 유지되며 비우기를 누르면 처음부터 시작합니다.

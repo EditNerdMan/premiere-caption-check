@@ -13,7 +13,8 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   const build = () => execFileSync('python3', ['scripts/lab26.py', dir], {encoding:'utf8'});
 
-  const archive = path.join(dir, 'Caption-Diff-26-Lab-0.2.0.ccx');
+  const version = source === 'rebuilt' ? '0.2.1' : '0.2.0';
+  const archive = path.join(dir, 'Caption-Diff-26-Lab-'+version+'.ccx');
   if (source === 'rebuilt') {
     assert.equal(build(), build());
   } else {
@@ -28,6 +29,7 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   const entry = path.join(dir,'main.js');
   const local = createRequire(entry);
   const manifest = local('./manifest.json');
+  assert.equal(manifest.version, version);
   assert.equal(manifest.id, 'com.editnerdman.captiondiff26lab');
   assert.equal(manifest.entrypoints[0].id, 'captionDiff26Lab');
   assert.deepEqual(manifest.requiredPermissions, {localFileSystem:'request'});
@@ -38,6 +40,7 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   const localFileSystem = {async getFileForOpening(options) {
     assert.equal(options.types.join(','),'srt');
     const side = queue.shift();
+    if (typeof side === 'function') return {read:side};
     return side && {read:()=>fs.readFileSync('examples/shift-'+side+'.srt','utf8')};
   }};
   vm.runInNewContext(fs.readFileSync(entry,'utf8'), {
@@ -62,5 +65,57 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   await elements.after.onclick();
   assert.match(result(), /7 → 6[\s\S]*Remove 1[\s\S]*Timing 5  Both 1/);
   assert.doesNotMatch(result(), /Platform|Yes|Doors closing/);
+  elements.next.onclick();
+  assert.match(result(), /Both  #4 → #4   -30000 \/ -29800\nRemoved  #5 → —/);
+  const saved = result();
+  queue.push(null, null);
+  await elements.before.onclick();
+  await elements.after.onclick();
+  assert.equal(result(), saved);
+  let release;
+  const pending = new Promise(resolve => {release=resolve;});
+  queue.push(()=>pending);
+  const inFlight = elements.after.onclick();
+  await elements.before.onclick();
+  elements.clear.onclick();
+  elements.example.onclick();
+  assert.equal(result(), saved);
+  release(fs.readFileSync('examples/shift-revision.srt','utf8'));
+  await inFlight;
+  assert.match(result(), /7 → 7[\s\S]*Same 7/);
+  if (source === 'packaged') return;
+
+  queue.push(()=>'bad timing', ()=>{throw Error('private path');}, ()=>'  ',
+    ()=>'x'.repeat(2000001), ()=>'a\n\n'.repeat(10001), 'original');
+  await elements.after.onclick();
+  assert.match(result(), /Revision .*UTF-8.*\nOriginal kept/);
+  elements.language.onclick();
+  assert.match(result(), /수정본 .*UTF-8.*\n원본은 유지/);
+  elements.language.onclick();
+  for (const reason of [/Cannot read/, /empty/, /10,000 cues/, /10,000 cues/]) {
+    await elements.after.onclick();
+    assert.match(result(), reason);
+    assert.doesNotMatch(result(), /private path|7 → 6/);
+  }
+  await elements.after.onclick();
+  assert.match(result(), /7 → 6 .*1 \/ 3/);
+
+  queue.push(()=>'bad original', 'original', 'revision');
+  await elements.before.onclick();
+  assert.match(result(), /Reselect the original/);
+  await elements.after.onclick();
+  assert.equal(queue.length, 2);
+  await elements.before.onclick();
+  await elements.after.onclick();
+  assert.match(result(), /6 → 7/);
+
+  queue.push(()=>'');
+  await elements.after.onclick();
+  elements.clear.onclick();
+  assert.equal(result(), 'Select an original SRT.');
+  queue.push(()=>'');
+  await elements.before.onclick();
+  elements.example.onclick();
+  assert.match(result(), /6 → 7/);
 });
 }
