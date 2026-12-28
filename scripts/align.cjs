@@ -153,17 +153,38 @@ function timeRange(rows,first,last,includeGaps) {
 
 // With sorted starts, the greatest earlier end and the next start tell us
 // whether each cue touches an overlap. Prefix counts make range checks O(1).
-function isolatedRange(rows) {
+function timeline(rows,details) {
   const conflicts=new Uint32Array(rows.length+1);
-  let latestEnd=0;
+  const partners=details ? new Int32Array(rows.length).fill(-1) : null;
+  let latestEnd=0,latestIndex=-1;
   for (let k=0;k<rows.length;k++) {
     const {start,end}=rows[k];
-    if (k && start<rows[k-1].start) return ()=>false;
-    const overlap=start<latestEnd || (k+1<rows.length && end>rows[k+1].start);
-    conflicts[k+1]=conflicts[k]+Number(overlap);
-    latestEnd=Math.max(latestEnd,end);
+    if (k && start<rows[k-1].start) {
+      return {
+        safe:()=>false,
+        explain:()=>({kind:'order',cues:[k,k+1],
+          previousStart:stamp(rows[k-1].start),currentStart:stamp(start)})
+      };
+    }
+    let partner=-1;
+    if (start<latestEnd) partner=latestIndex;
+    else if (k+1<rows.length && end>rows[k+1].start) partner=k+1;
+    if (partners) partners[k]=partner;
+    conflicts[k+1]=conflicts[k]+Number(partner!==-1);
+    if (end>latestEnd) {latestEnd=end;latestIndex=k;}
   }
-  return (from,to)=>conflicts[to]===conflicts[from];
+  return {
+    safe:(from,to)=>conflicts[to]===conflicts[from],
+    explain(first,last=first) {
+      for (let k=first-1;k<last;k++) {
+        const other=partners[k];
+        if (other<0) continue;
+        const u=Math.min(k,other),v=Math.max(k,other);
+        const start=rows[v].start,end=Math.min(rows[u].end,rows[v].end);
+        return {kind:'overlap',cues:[u+1,v+1],start:stamp(start),end:stamp(end),durationMs:end-start};
+      }
+    }
+  };
 }
 
 function diff(before,after,{groups=false,times=false}={}) {
@@ -173,12 +194,18 @@ function diff(before,after,{groups=false,times=false}={}) {
       const includeGaps=row.reason==='internal_gap';
       row.beforeTime=timeRange(a,row.before,row.beforeEnd,includeGaps);
       row.afterTime=timeRange(b,row.after,row.afterEnd,includeGaps);
+      if (row.reason==='timeline_order_or_overlap') {
+        const leftConflict=timelineA.explain(row.before,row.beforeEnd);
+        const rightConflict=timelineB.explain(row.after,row.afterEnd);
+        if (leftConflict) row.beforeConflict=leftConflict;
+        if (rightConflict) row.afterConflict=rightConflict;
+      }
     }
     return groups ? describeReviews(report) : report;
   }
   const shift = offset(a,b);
-  const safeA=groups && isolatedRange(a), safeB=groups && isolatedRange(b);
-  const allowGroups=(i,j,p,q)=>groups && safeA(i,p) && safeB(j,q);
+  const timelineA=groups && timeline(a,times), timelineB=groups && timeline(b,times);
+  const allowGroups=(i,j,p,q)=>groups && timelineA.safe(i,p) && timelineB.safe(j,q);
   const key = (r,d) => (r.start+d)+','+(r.end+d)+':'+r.text;
   const left = unique(a,r=>key(r,shift)), right = unique(b,r=>key(r,0));
   const anchors = [];

@@ -146,3 +146,15 @@ Use `--times` to show the original and revised SRT positions for each change. In
 With cue starts in order, a split at 0–2 seconds can still be recognized when unchanged captions at 5–7 and 6–8 seconds overlap. A cue that extends into the proposed split still blocks automatic grouping, even if several shorter captions follow its start. End and start times that meet exactly are allowed. Out-of-order starts anywhere in either file disable automatic grouping.
 
 두 파일의 시작 시각이 순서대로 배열되어 있다면, 뒤쪽 5~7초와 6~8초 자막이 겹쳐도 앞쪽 0~2초의 분할은 인식할 수 있습니다. 앞에서 시작한 긴 자막이 분할 구간에 걸치면 검토가 필요합니다. 자막이 끝나는 시각과 다음 자막이 시작하는 시각이 같으면 겹침으로 보지 않습니다.
+
+### Find the conflicting cues · 겹치는 자막 찾기
+
+```sh
+node scripts/caption-diff.cjs --review-only --times examples/groups-original.srt examples/groups-overlap.srt
+```
+
+In the [revision](../examples/groups-overlap.srt), cues 1 and 2 overlap from **00:00:00,880 to 00:00:01,000**. The report gives the 120 ms intersection in `afterConflict`. The original has no conflict, so `beforeConflict` is absent.
+
+For a timeline review, each affected side identifies one conflicting pair by one-based file positions. An `overlap` can involve a cue outside the range. For unordered files, `order` points to the first pair of reversed starts in that file. Check that pair first and compare again after any corrections.
+
+수정본의 1번과 2번이 0.880초부터 1초까지 120ms 겹칩니다. `afterConflict`에서 두 자막의 순번과 겹친 시간을 확인하세요. 각 파일에서 원인이 되는 한 쌍씩 표시합니다. 시작 순서가 뒤바뀐 파일에서는 처음 역전된 두 자막의 순번과 시작 시각을 먼저 보여줍니다.
