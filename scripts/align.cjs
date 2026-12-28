@@ -76,8 +76,10 @@ function group(x,y,shift,ordered) {
   if (parts.some(r=>!clean(r)) || parts.map(clean).join(' ')!==clean(whole)) return null;
   const startMs=y[0].start-x[0].start;
   const endMs=y[y.length-1].end-x[x.length-1].end;
-  if (!ordered || startMs!==shift || endMs!==shift || parts.some((r,k)=>k && parts[k-1].end!==r.start))
-    return {type:'review'};
+  if (!ordered) return {type:'review',reason:'timeline_order_or_overlap'};
+  if (startMs!==shift || endMs!==shift) return {type:'review',reason:'outer_timing'};
+  if (parts.some((r,k)=>k && parts[k-1].end!==r.start))
+    return {type:'review',reason:'internal_gap'};
   return {type:split?'split':'merge',startMs,endMs};
 }
 
@@ -98,6 +100,18 @@ function* spans(a,b,i,j,p,q,shift) {
   }
 }
 
+function describeReviews(report) {
+  const reasons={};
+  for (const item of report.changes) {
+    if (item.type!=='review') continue;
+    // The baseline matcher only emits review at its matrix size limit.
+    item.reason ??= 'alignment_limit';
+    reasons[item.reason]=(reasons[item.reason]||0)+1;
+  }
+  report.reviewReasons=reasons;
+  return report;
+}
+
 function diff(before,after,{groups=false}={}) {
   const a = cues(before), b = cues(after);
   const shift = offset(a,b);
@@ -113,7 +127,7 @@ function diff(before,after,{groups=false}={}) {
     if (anchors.length && anchors[anchors.length-1][1] >= j) {
       const report=compareWindow(before,after);
       if(groups) Object.assign(report.counts,{split:0,merge:0});
-      return report;
+      return groups ? describeReviews(report) : report;
     }
     anchors.push([i,j]);
   }
@@ -172,7 +186,7 @@ function diff(before,after,{groups=false}={}) {
         changes.push({...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
       } else if (ambiguous(x,y)) {
         counts.review++;
-        changes.push({type:'review',before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
+        changes.push({type:'review',...(groups?{reason:'duplicate_timing'}:{}),before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
       } else {
         const part = compareWindow(source(x),source(y));
         for (const name of Object.keys(counts)) counts[name] += part.counts[name] ?? 0;
@@ -208,6 +222,7 @@ function diff(before,after,{groups=false}={}) {
     i=p+1;
     j=q+1;
   }
-  return {before:a.length,after:b.length,counts,changes};
+  const report={before:a.length,after:b.length,counts,changes};
+  return groups ? describeReviews(report) : report;
 }
 module.exports={diff};

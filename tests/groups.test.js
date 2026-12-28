@@ -91,3 +91,42 @@ test('the cue limit supports 5,000 consecutive identical splits',()=>{
   assert.equal(r.changes.length,5000);
   assert.equal(r.changes.at(-1).afterEnd,10000);
 });
+
+test('review causes are counted once and default reports stay compatible',()=>{
+  const repeat=cue(0,1,'Yes');
+  const cases=[
+    [whole,join(cue(0,1,'출발할'),cue(2,3,'시간입니다')),'internal_gap'],
+    [whole,join(cue(0,1,'출발할'),cue(1,4,'시간입니다')),'outer_timing'],
+    [whole,join(cue(0,2,'출발할'),cue(1,3,'시간입니다')),'timeline_order_or_overlap'],
+    [join(repeat,repeat),repeat,'duplicate_timing'],
+    [Array(501).fill(repeat).join('\n\n'),Array(501).fill(cue(1,2,'No')).join('\n\n'),'alignment_limit']
+  ];
+  for(const [a,b,reason] of cases) {
+    for(const r of [compare(a,b),compare(b,a)]) {
+      assert.deepEqual(r.reviewReasons,{[reason]:1});
+      assert.equal(r.changes[0].reason,reason);
+    }
+  }
+  const plain=diff(join(repeat,repeat),repeat);
+  assert.ok(!('reviewReasons' in plain));
+  assert.ok(!('reason' in plain.changes[0]));
+});
+
+test('review-only filters detail, preserves totals and exit 3, and hides private text',t=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'group-review-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const files=['a.srt','b.srt'].map(f=>path.join(dir,f));
+  fs.writeFileSync(files[0],join(whole,cue(3,5,'Private line')));
+  fs.writeFileSync(files[1],join(cue(0,1,'출발할'),cue(2,3,'시간입니다'),cue(3,4,'Private'),cue(4,5,'line')));
+  for(const extra of [[],['--summary']]) {
+    const r=spawnSync(process.execPath,['scripts/caption-diff.cjs','--review-only',...extra,...files],{encoding:'utf8'});
+    assert.equal(r.status,3);
+    assert.doesNotMatch(r.stdout+r.stderr,/Private|출발할|group-review-/);
+    const report=JSON.parse(r.stdout);
+    assert.equal(report.counts.split,1);
+    assert.deepEqual(report.reviewReasons,{internal_gap:1});
+    if(extra.length) assert.equal(report.changes,undefined);
+    else assert.deepEqual(report.changes.map(c=>c.reason),['internal_gap']);
+  }
+});

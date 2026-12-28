@@ -96,3 +96,23 @@ Compare the [original](../examples/groups-original.srt) and [revision](../exampl
 Each split or merge counts as one operation. Positions are one-based and inclusive through `beforeEnd` and `afterEnd`. Millisecond deltas describe the outside edges of the group. The matcher checks one cue against multiple consecutive cues within a shared time span. It joins parts with spaces and normalizes whitespace and Unicode NFC. Punctuation and word boundaries must agree. Timing must be contiguous and match the original span after any established export offset. Matching words with gaps, overlaps or conflicting outer edges request manual review (exit 3). Adjacent groups can be detected without an unchanged cue between them if the timelines are ordered and non-overlapping. For example, remove the Ready cue from both sample files. The result is still one split and one merge. Without shared time boundaries, adjacent edits can still fall back to ordinary comparisons.
 
 명령줄에서 `--groups`를 추가하면 자막 한 개를 여러 개로 나눈 경우와 그 반대를 각각 한 건으로 집계합니다. 예제 결과는 분할 1건, 병합 1건, 유지 1건입니다. 문구가 같아도 시간 공백이나 겹침, 양 끝 시각의 차이가 있으면 검토 대상으로 표시합니다. 두 파일의 자막이 시간순이고 서로 겹치지 않으면 연속된 분할과 병합도 공통 시각을 기준으로 구분합니다. 예제 양쪽에서 Ready 자막을 빼도 분할과 병합이 한 건씩 집계됩니다. 경계가 일치하지 않는 연속 편집은 일반 비교로 처리될 수 있습니다. 현재 배포한 패널에는 이 옵션이 없습니다.
+
+## Review queue · 검토할 구간만 보기
+
+```sh
+node scripts/caption-diff.cjs --review-only examples/groups-original.srt examples/groups-gap.srt
+```
+
+The [gap example](../examples/groups-gap.srt) leaves 120 ms between the two parts of the first cue. Expect exit 3, one review range and one merge. The detail list shows only the review range. Check whether the pause was deliberate before adjusting either cue.
+
+`--review-only` enables grouping and filters only the detail list. Both `--groups` and `--review-only` include one reason per review range and a `reviewReasons` tally. Add `--summary` to omit details. Counts always cover both complete files.
+
+| Reason | What to check | 확인할 내용 |
+| --- | --- | --- |
+| `internal_gap` | Listen for a pause between parts. | 분할된 자막 사이의 공백이 의도된 것인지 확인하세요. |
+| `outer_timing` | Compare the first start and last end after any export shift. | 전체 시간 이동을 감안해 처음과 끝 시각을 대조하세요. |
+| `timeline_order_or_overlap` | Check both files for overlaps or out-of-order cues, including outside this range. | 두 파일 전체에서 겹침과 순서 역전을 확인하세요. |
+| `duplicate_timing` | Compare identical copies at the same time against the audio. | 같은 시각에 반복된 대사를 원음과 대조하세요. |
+| `alignment_limit` | Compare a smaller section around a known match. | 기준 대사 주변을 더 짧은 구간으로 나눠 비교하세요. |
+
+예제에서는 첫 자막 사이에 120ms 공백이 있어 검토 1건과 병합 1건이 집계됩니다. 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 상세 목록은 검토 대상만 보여주며 원문과 파일 경로는 출력하지 않습니다.
