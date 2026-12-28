@@ -202,3 +202,13 @@ The [revision](../examples/shift-edges.srt) moves the program by 30 seconds. Com
 With `--times`, an `outer_timing` review includes these fields and any internal gaps on each side. The review counts once even if both edges and a gap changed. No retiming is applied to the files.
 
 예제에서는 전체가 30초 뒤로 이동했습니다. 그 차이를 빼면 수정본 4~5번은 원본 4번보다 100ms 늦게 시작하고 200ms 일찍 끝납니다. 전체 구간은 300ms 짧아졌습니다. 중간 공백도 있으면 위치와 길이를 함께 표시하며 검토 건수는 한 건으로 집계합니다.
+
+## Local browser worker · 브라우저용 비교 모듈
+
+Run `node scripts/build-worker.cjs > caption-diff-worker.js` from the repository root with Node.js 24. This produces a standalone classic Web Worker script for local comparison. The builder includes the same matcher and report formatter as the CLI. It does not package a Premiere panel. See [usage and ownership](../NOTICE.md).
+
+Send a message with `before` and `after` as decoded UTF-8 SRT strings, `language` as `ko` or `en` and `view` as `all` (default), `review` or `summary`. Each input is limited to 2,000,000 UTF-8 bytes and 10,000 cues. Check file sizes and decode strictly before sending the strings.
+
+A successful reply contains `ok: true`, whole-file `counts` and plain report `text`. A positive `counts.review` means manual review is needed. Invalid requests return only `ok: false`. Render with `textContent` and terminate the worker after processing or when the selection changes. The worker does not read files, fetch resources or persist the captions.
+
+브라우저용 비교 모듈은 원본과 수정본을 기기에서 비교하고 한영 보고서를 반환합니다. 파일당 UTF-8 기준 2MB와 자막 1만 개까지 처리합니다. 검토할 구간이 있어도 비교는 성공할 수 있습니다. 오류가 발생하면 원문과 오류 세부 내용을 반환하지 않습니다.
