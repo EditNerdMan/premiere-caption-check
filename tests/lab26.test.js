@@ -13,7 +13,7 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   const build = () => execFileSync('python3', ['scripts/lab26.py', dir], {encoding:'utf8'});
 
-  const version = source === 'rebuilt' ? '0.2.1' : '0.2.0';
+  const version = source === 'rebuilt' ? '0.2.2' : '0.2.0';
   const archive = path.join(dir, 'Caption-Diff-26-Lab-'+version+'.ccx');
   if (source === 'rebuilt') {
     assert.equal(build(), build());
@@ -117,5 +117,34 @@ test(source + ' Lab loads, pages and compares selected SRTs', async t => {
   await elements.before.onclick();
   elements.example.onclick();
   assert.match(result(), /6 → 7/);
+  assert.equal(elements.review.disabled,true);
+  const cue = (i,text) => '00:00:0'+i+',000 --> 00:00:0'+i+',800\n'+text;
+  const repeated = doubles => Array.from({length:4},(_,i)=>{
+    const reply=cue(2*i+1,'Yes');
+    return [cue(2*i,'anchor'+i),reply,...(doubles?[reply]:[])].join('\n\n');
+  }).join('\n\n');
+  queue.push(()=>repeated(true),()=>repeated(false).replaceAll(',000',',100').replaceAll(',800',',900'),null,'original');
+  await elements.before.onclick();
+  await elements.after.onclick();
+  assert.equal(elements.review.disabled,false);
+  elements.next.onclick();
+  const allPage=result();
+  assert.match(allPage,/2 \/ 3/);
+  elements.review.onclick();
+  assert.match(result(),/1 \/ 2[\s\S]*Review only 4[\s\S]*Review ranges  #2–3 → #2\n/);
+  assert.doesNotMatch(result(), /Timing  #/);
+  elements.next.onclick();
+  elements.next.onclick();
+  elements.language.onclick();
+  assert.match(result(), /2 \/ 2[\s\S]*검토 구간만 4[\s\S]*#11–12 → #8/);
+  await elements.after.onclick();
+  assert.match(result(), /검토 구간만 4/);
+  elements.language.onclick();
+  elements.review.onclick();
+  assert.equal(result(),allPage);
+  elements.review.onclick();
+  await elements.before.onclick();
+  assert.equal(elements.review.disabled,true);
+  assert.equal(result(),'Select a revision.');
 });
 }

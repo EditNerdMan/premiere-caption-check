@@ -59,7 +59,7 @@ For example, a line originally at 6–7 seconds is rewritten at 36–36.8 second
 
 [Download experimental CCX](../packages/lab26/Caption-Diff-26-Lab-0.2.0.ccx) · [SHA-256](../packages/lab26/SHA256SUMS)
 
-Choose **Download raw file**, verify the checksum, then open the CCX with Creative Cloud Desktop. Select **Window → UXP Plugins → Caption Diff 26 Lab**. For this exact build use the packaged CCX. A build from a later checkout may include newer matching logic.
+Choose **Download raw file**, verify the checksum, then open the CCX with Creative Cloud Desktop. Select **Window → UXP Plugins → Caption Diff 26 Lab**. For this exact build use the packaged CCX. The development builder uses the verified 0.2.0 matching modules independently of CLI changes.
 
 Run `python3 scripts/lab26.py build-lab` from the repository root. This experimental build targets Premiere Pro 2026. Its separate ID `com.editnerdman.captiondiff26lab` leaves Preview 0.1.1 and Caption Check 1.2.0 intact. It uses a local file picker and has no network permission. The automated test exercises the unpacked panel with a simulated picker. On macOS 26.3 with Premiere Pro 26.0.2 we opened the two fictional files below through the native picker, switched from Korean to English and checked all three pages using Tab and Return. Preview remained installed. This check covers exported files only. Windows, other versions and production workloads remain untested.
 
@@ -69,10 +69,18 @@ Choose Demo or open [original](../examples/shift-original.srt) then [revision](.
 
 ### File selection recovery · development build 0.2.1
 
-The source builder now produces 0.2.1. This build has simulated picker tests only. The downloadable 0.2.0 above is the build tested in Premiere. Both use the same Lab ID, so installing a development build can replace the installed Lab.
+The source builder includes the 0.2.1 recovery changes in 0.2.2. This build has simulated picker tests only. The downloadable 0.2.0 above is the build tested in Premiere. Both use the same Lab ID, so installing a development build can replace the installed Lab.
 
 - Cancel either picker to keep the current page and comparison.
 - If a revision fails, the panel hides the old report and keeps the original. Choose **Revision** again. If the original fails, start again with **Original**.
 - The message identifies which input failed and distinguishes an unreadable file, empty input, size limits and invalid format or timing. Switching languages keeps the warning visible. **Clear** resets both inputs.
 
 개발 빌드 0.2.1은 파일 선택창을 모의 시험했습니다. 위에서 내려받는 0.2.0과 ID가 같아 개발 빌드를 설치하면 기존 Lab이 교체될 수 있습니다. 선택 취소 시 현재 페이지가 유지됩니다. 수정본 오류 시 원본은 유지되므로 수정본만 다시 선택하세요. 원본 오류 시 원본부터 다시 선택하세요. 언어를 바꿔도 오류 안내는 유지되며 비우기를 누르면 처음부터 시작합니다.
+
+### Review only · development build 0.2.2
+
+When a comparison contains uncertain ranges, select **Review only** to page through those ranges. The summary still counts the entire comparison. Each row gives inclusive cue positions in the original and revision. Listen to the audio before deciding which copy changed. **All changes** restores the page you left. The control is disabled when no ranges need review.
+
+**검토 구간만**을 누르면 대응 관계가 불확실한 구간만 모아 볼 수 있습니다. 위쪽 집계는 전체 비교 기준입니다. 각 행에는 원본과 수정본의 자막 순번이 표시되며 양 끝 순번도 포함됩니다. **전체 변경**을 누르면 기존 페이지로 돌아갑니다.
+
+Automated tests use a simulated picker with four ambiguous ranges across two filtered pages. This source build has not been tested in Premiere. The downloadable Lab remains 0.2.0.
