@@ -116,3 +116,15 @@ The [gap example](../examples/groups-gap.srt) leaves 120 ms between the two part
 | `alignment_limit` | Compare a smaller section around a known match. | 기준 대사 주변을 더 짧은 구간으로 나눠 비교하세요. |
 
 예제에서는 첫 자막 사이에 120ms 공백이 있어 검토 1건과 병합 1건이 집계됩니다. 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 상세 목록은 검토 대상만 보여주며 원문과 파일 경로는 출력하지 않습니다.
+
+## Same words, different cue boundaries · 자막 재분할
+
+```sh
+node scripts/caption-diff.cjs --groups examples/resegment-original.srt examples/resegment-revision.srt
+```
+
+In the [original](../examples/resegment-original.srt), “the” ends cue 1. In the [revision](../examples/resegment-revision.srt), it starts cue 2. Grouped comparison reports one `resegment` operation for the two cues. Default comparison still reports two text edits.
+
+After individual splits and merges, the remaining range must contain at least two cues on each side. The complete wording must match after whitespace and NFC normalization, and the wording must be divided differently. Ordered, non-overlapping timelines with continuous coverage and matching outer times after any verified shift qualify. Gaps or inconsistent outer times request review. A range can cover several changed boundaries. Check the individual lines for reading rhythm.
+
+같은 문장의 단어가 옆 자막으로 이동한 경우입니다. 예제에서는 첫 자막의 마지막 단어가 두 번째 자막으로 넘어가므로 재분할 1건으로 집계됩니다. 양쪽 모두 자막이 두 개 이상이어야 하며, 전체 문구와 시간 범위가 같고 중간이 비지 않아야 합니다. 문구 배치가 그대로이고 시간만 달라진 경우는 재분할에서 제외합니다.

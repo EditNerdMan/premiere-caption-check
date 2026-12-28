@@ -100,6 +100,21 @@ function* spans(a,b,i,j,p,q,shift) {
   }
 }
 
+// Check the remaining many-to-many window only after extracting individual
+// splits and merges. Keep text edits, whitespace-only edits and retiming separate.
+function resegment(x,y,shift) {
+  const words=rows=>rows.map(r=>r.text.trim().replace(/\s+/gu,' '));
+  const left=words(x),right=words(y);
+  if (left.includes('') || right.includes('')) return null;
+  if (left.length===right.length && left.every((line,k)=>line===right[k])) return null;
+  if (left.join(' ')!==right.join(' ')) return null;
+  const startMs=y[0].start-x[0].start, endMs=y.at(-1).end-x.at(-1).end;
+  if (startMs!==shift || endMs!==shift) return {type:'review',reason:'outer_timing'};
+  const gap=rows=>rows.some((r,k)=>k && rows[k-1].end!==r.start);
+  if (gap(x) || gap(y)) return {type:'review',reason:'internal_gap'};
+  return {type:'resegment',startMs,endMs};
+}
+
 function describeReviews(report) {
   const reasons={};
   for (const item of report.changes) {
@@ -126,14 +141,14 @@ function diff(before,after,{groups=false}={}) {
     // A reorder invalidates the ordered time-anchor shortcut.
     if (anchors.length && anchors[anchors.length-1][1] >= j) {
       const report=compareWindow(before,after);
-      if(groups) Object.assign(report.counts,{split:0,merge:0});
+      if(groups) Object.assign(report.counts,{split:0,merge:0,resegment:0});
       return groups ? describeReviews(report) : report;
     }
     anchors.push([i,j]);
   }
 
   const counts = {unchanged:0,added:0,removed:0,text:0,timing:0,both:0,review:0};
-  if(groups) Object.assign(counts,{split:0,merge:0});
+  if(groups) Object.assign(counts,{split:0,merge:0,resegment:0});
   const changes = [];
   let i=0,j=0;
   // When one identical occurrence disappears, selecting a particular copy
@@ -157,7 +172,14 @@ function diff(before,after,{groups=false}={}) {
   }
   const source = rows => rows.map(r=>r.raw).join('\n\n');
   const boundaries=[];
-  function addShiftedPairs(p,q) {
+  function addResidual(p,q) {
+    if (allowGroups && p-i>1 && q-j>1) {
+      const match=resegment(a.slice(i,p),b.slice(j,q),shift);
+      if (match) {
+        boundaries.push([i,j,{...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q}]);
+        return;
+      }
+    }
     if (shift && i<p && j<q) {
       const pairs=shiftedPairs(a.slice(i,p),b.slice(j,q),shift);
       if (pairs) for (const [u,v] of pairs) boundaries.push([i+u,j+v]);
@@ -166,13 +188,13 @@ function diff(before,after,{groups=false}={}) {
   for (const [p,q] of [...anchors,[a.length,b.length]]) {
     if (allowGroups && i<p && j<q) {
       for (const [u,v,span] of spans(a,b,i,j,p,q,shift)) {
-        addShiftedPairs(u,v);
+        addResidual(u,v);
         boundaries.push([u,v,span]);
         i=span.beforeEnd;
         j=span.afterEnd;
       }
     }
-    addShiftedPairs(p,q);
+    addResidual(p,q);
     boundaries.push([p,q]);
     i=p+1; j=q+1;
   }

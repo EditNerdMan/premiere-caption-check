@@ -130,3 +130,32 @@ test('review-only filters detail, preserves totals and exit 3, and hides private
     else assert.deepEqual(report.changes.map(c=>c.reason),['internal_gap']);
   }
 });
+
+test('unchanged sentence across different cue boundaries is one resegment',()=>{
+  const a=join(cue(0,2,'Open the'),cue(2,4,'gate now'));
+  const b=join(cue(0,2,'Open'),cue(2,4,'the gate now'));
+  assert.equal(diff(a,b).counts.text,2);
+  for (const r of [compare(a,b),compare(b,a)]) {
+    assert.equal(r.counts.resegment,1);
+    assert.equal(r.counts.text,0);
+    assert.deepEqual(r.changes,[{type:'resegment',before:1,beforeEnd:2,after:1,afterEnd:2,startMs:0,endMs:0}]);
+  }
+  assert.equal(compare(a,b+'!').counts.resegment,0);
+  assert.equal(compare(a,join(cue(0,1,'Open the'),cue(1,4,'gate now'))).counts.resegment,0);
+});
+test('Korean 2 to 3 resegmentation handles a verified shift and reversed order',()=>{
+  const anchors=s=>[1,2,3].map(i=>cue(s+i,s+i+1,'title '+i));
+  const a=join(...anchors(0),cue(4,6,'지금 문을'),cue(6,9,'열어 주세요'));
+  const b=join(...anchors(30),cue(34,35,'지금'),cue(35,37,'문을 열어'),cue(37,39,'주세요'));
+  const r=compare(a,b.normalize('NFD'));
+  assert.equal(r.counts.timing,3);
+  assert.deepEqual(r.changes.at(-1),{type:'resegment',before:4,beforeEnd:5,after:4,afterEnd:6,startMs:30000,endMs:30000});
+  assert.equal(compare(b,a).changes.at(-1).endMs,-30000);
+  assert.doesNotMatch(JSON.stringify(r),/지금|문을|title/);
+});
+test('uncertain resegmentation reports a gap or boundary conflict',()=>{
+  const a=join(cue(0,2,'One two'),cue(2,4,'three'));
+  const b=join(cue(0,1,'One'),cue(2,4,'two three'));
+  assert.deepEqual(compare(a,b).reviewReasons,{internal_gap:1});
+  assert.deepEqual(compare(a,join(cue(0,2,'One'),cue(2,5,'two three'))).reviewReasons,{outer_timing:1});
+});
