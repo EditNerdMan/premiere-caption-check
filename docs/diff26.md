@@ -128,3 +128,15 @@ In the [original](../examples/resegment-original.srt), “the” ends cue 1. In 
 After individual splits and merges, the remaining range must contain at least two cues on each side. The complete wording must match after whitespace and NFC normalization, and the wording must be divided differently. Ordered, non-overlapping timelines with continuous coverage and matching outer times after any verified shift qualify. Gaps or inconsistent outer times request review. A range can cover several changed boundaries. Check the individual lines for reading rhythm.
 
 같은 문장의 단어가 옆 자막으로 이동한 경우입니다. 예제에서는 첫 자막의 마지막 단어가 두 번째 자막으로 넘어가므로 재분할 1건으로 집계됩니다. 양쪽 모두 자막이 두 개 이상이어야 하며, 전체 문구와 시간 범위가 같고 중간이 비지 않아야 합니다. 문구 배치가 그대로이고 시간만 달라진 경우는 재분할에서 제외합니다.
+
+## Locate changes in the footage · 검토할 시각 찾기
+
+```sh
+node scripts/caption-diff.cjs --review-only --times examples/groups-original.srt examples/groups-gap.srt
+```
+
+Use `--times` to show the original and revised SRT positions for each change. In this example, look at **00:00:01,000 → 00:00:01,120** in the revision. The 120 ms gap follows cue 1. For an `internal_gap` review, each affected side lists all gaps with the preceding one-based cue position and duration in milliseconds.
+
+`beforeTime` and `afterTime` use the earliest start and latest end in each range. An absent side is `null`. These are elapsed SRT timestamps. For a sequence with a different time origin, account for that offset before seeking. Signed changes remain in `startMs` and `endMs`. Omit `--review-only` to see every change. Summary output skips timestamps.
+
+예제에서 수정본 1번 자막이 끝나는 1초부터 1.120초까지 120ms가 비어 있습니다. `--times`를 붙이면 원본과 수정본의 구간별 시작·종료 시각을 확인할 수 있습니다. 구간 안에 공백이 여러 개면 각각의 위치와 길이를 표시합니다. SRT 파일 기준 시각이므로 프리미어 시퀀스의 시작 시각이 다르면 그 차이를 반영하세요.

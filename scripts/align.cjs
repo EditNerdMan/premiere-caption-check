@@ -127,8 +127,40 @@ function describeReviews(report) {
   return report;
 }
 
-function diff(before,after,{groups=false}={}) {
+// Format elapsed SRT time without wrapping at midnight.
+function stamp(ms) {
+  const pad=(n,width=2)=>String(n).padStart(width,'0');
+  return pad(Math.floor(ms/3600000))+':'+pad(Math.floor(ms/60000)%60)+':'+
+    pad(Math.floor(ms/1000)%60)+','+pad(ms%1000,3);
+}
+
+function timeRange(rows,first,last,includeGaps) {
+  if (first==null) return null;
+  let start=Infinity,end=-Infinity;
+  const gaps=[];
+  for (let i=first-1;i<(last??first);i++) {
+    if (includeGaps && i>=first && rows[i].start>rows[i-1].end) {
+      const from=rows[i-1].end,to=rows[i].start;
+      gaps.push({afterCue:i,start:stamp(from),end:stamp(to),durationMs:to-from});
+    }
+    start=Math.min(start,rows[i].start);
+    end=Math.max(end,rows[i].end);
+  }
+  const range={start:stamp(start),end:stamp(end)};
+  if (gaps.length) range.gaps=gaps;
+  return range;
+}
+
+function diff(before,after,{groups=false,times=false}={}) {
   const a = cues(before), b = cues(after);
+  function finish(report) {
+    if (times) for (const row of report.changes) {
+      const includeGaps=row.reason==='internal_gap';
+      row.beforeTime=timeRange(a,row.before,row.beforeEnd,includeGaps);
+      row.afterTime=timeRange(b,row.after,row.afterEnd,includeGaps);
+    }
+    return groups ? describeReviews(report) : report;
+  }
   const shift = offset(a,b);
   const ordered=rows=>rows.every((r,k)=>!k || rows[k-1].end<=r.start);
   const allowGroups=groups && ordered(a) && ordered(b);
@@ -142,7 +174,7 @@ function diff(before,after,{groups=false}={}) {
     if (anchors.length && anchors[anchors.length-1][1] >= j) {
       const report=compareWindow(before,after);
       if(groups) Object.assign(report.counts,{split:0,merge:0,resegment:0});
-      return groups ? describeReviews(report) : report;
+      return finish(report);
     }
     anchors.push([i,j]);
   }
@@ -245,6 +277,6 @@ function diff(before,after,{groups=false}={}) {
     j=q+1;
   }
   const report={before:a.length,after:b.length,counts,changes};
-  return groups ? describeReviews(report) : report;
+  return finish(report);
 }
 module.exports={diff};
