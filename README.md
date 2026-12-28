@@ -18,6 +18,8 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 Choose **Try a sample**. The revision leaves a 120 ms gap between cues 1 and 2 and merges two later cues. Turn on **Show review ranges only** to isolate the gap. **Save TXT** exports the displayed report with positions and times. Dialogue and filenames stay out of the report.
 
+[Open the gap sample](https://editnerdman.github.io/caption-tools/check-en.html?sample=gap#diff) and check whether the 120 ms gap stays visible with the review filter on. [Share your result in a public GitHub issue](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md). Use fictional examples only. Leave out files, screenshots and reports.
+
 | Workflow | Where to start |
 | --- | --- |
 | Inspect wording, timing, splits, merges and resegmentation | [Browser comparison](https://editnerdman.github.io/caption-tools/check-en.html#diff) or [local commands](docs/diff26.md). Use UTF-8 SRT exports. |

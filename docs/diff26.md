@@ -6,6 +6,10 @@
 
 For split and merge detection, choose **Try a sample** in the browser or use the grouped CLI report below. The downloadable Premiere 26 panels compare exported SRTs with a smaller set of change types.
 
+[Open the gap sample](https://editnerdman.github.io/caption-tools/check-en.html?sample=gap#diff) and check whether the 120 ms gap stays visible with the review filter on. [Share your result in a public GitHub issue](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md). Use fictional examples only. Leave out files, screenshots and reports.
+
+[공백 예시](https://editnerdman.github.io/caption-tools/check.html?sample=gap#diff)에서 검토 구간만 봐도 120ms 공백이 보이나요? [GitHub 공개 이슈에 결과를 남겨 주세요](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md). 가상 예시만 사용하고 파일, 화면 캡처, 보고서는 올리지 마세요.
+
 **0.1.1 · Independent preview for Premiere Pro 2026**  
 [Download CCX](../packages/preview26/Caption-Diff-26-Preview-0.1.1.ccx) · [SHA-256](../packages/preview26/SHA256SUMS) · [Original](../examples/before-en.srt) · [Revision](../examples/after-en.srt)
 

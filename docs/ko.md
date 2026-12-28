@@ -16,6 +16,8 @@
 
 [웹에서 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)을 열고 **상세 예시 보기**를 누르세요. 수정본의 1번과 2번 사이에는 120ms 공백이 있고, 뒤쪽 두 자막은 하나로 합쳐졌습니다. **검토 구간만 보기**로 공백을 찾은 뒤 **TXT 저장**을 누르면 현재 보고서를 저장합니다. 자막 순번과 시각이 포함되며 대사와 파일명은 제외됩니다.
 
+[공백 예시](https://editnerdman.github.io/caption-tools/check.html?sample=gap#diff)에서 검토 구간만 봐도 120ms 공백이 보이나요? [GitHub 공개 이슈에 결과를 남겨 주세요](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md). 가상 예시만 사용하고 파일, 화면 캡처, 보고서는 올리지 마세요.
+
 | 작업 | 사용할 도구 |
 | --- | --- |
 | 문구·시각 변경, 분할·병합·재분할 확인 | [웹 비교](https://editnerdman.github.io/caption-tools/check.html#diff) 또는 [로컬 명령줄](diff26.md)에서 UTF-8 SRT 두 개를 비교하세요. |
