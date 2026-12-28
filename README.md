@@ -12,7 +12,19 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 *Illustration of the bundled sample results. The panel reports text, not a graphical timeline. An editor made the timing changes.*
 
-## Try it in a minute
+## Try the English timing challenge
+
+[Watch the 27-second demo and try both versions](https://editnerdman.github.io/caption-tools/check-en.html#challenge) · [Share a test result](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md)
+
+**Using Premiere 2026 or another editor?** Export an SRT and use the browser checker or the [local batch command](docs/batch.md). No plug-in is needed for either workflow.
+
+```sh
+node scripts/caption-check.cjs examples/before-en.srt examples/after-en.srt
+```
+
+Use Node.js 24 from the repository root. Exit 1 is expected for the flagged first file. Add `--json` for a report without caption text.
+
+## Try the Premiere panel in a minute
 
 1. Download `EditNerdMan-Caption-Check-1.2.0.ccx` from the [latest release](https://github.com/EditNerdMan/premiere-caption-check/releases/latest). Compare its [SHA-256 checksum](packages/SHA256SUMS). Version 1.2.0 was installed and run in Premiere Pro 27.0.0 on macOS 26.3. Windows is untested. This independent build targets Premiere Pro **27.0+**.
 2. Open the CCX in Creative Cloud Desktop. Review the third-party installation prompt. Open **Window → UXP Plugins → EditNerdMan Caption Check** in Premiere. See [installation and removal](docs/install.md).
