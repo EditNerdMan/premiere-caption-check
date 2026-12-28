@@ -22,3 +22,16 @@ test('limits and exit codes',()=>{
  a.equal(run('--limit','81',after).status,2);
  a.equal(run().status,2);
 });
+test('summary omits paths and cue details even on file errors',()=>{
+ const r=run('--summary',before,'private-customer.srt',after);
+ a.equal(r.status,2);
+ a.doesNotMatch(r.stdout+r.stderr,/examples|private-customer|Daybreak|start|end|findings/);
+ const [x,y,z]=JSON.parse(r.stdout);
+ a.deepEqual(x,{file:'Input 1',limit:12,cues:3,flagged:2,counts:{overlap:2,fast:1}});
+ a.equal(y.file,'Input 2');a.ok(y.error);
+ a.deepEqual(z.counts,{});
+});
+test('text summary is safe for sample feedback',()=>{
+ const r=spawnSync(process.execPath,['scripts/caption-check.cjs','--summary',before],{encoding:'utf8'});
+ a.equal(r.status,1);a.match(r.stdout,/overlap 2/);a.doesNotMatch(r.stdout,/before-en|#1/);
+});

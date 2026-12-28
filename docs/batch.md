@@ -21,3 +21,11 @@ For automation, add `--json`. Output includes input paths, cue numbers, millisec
 A file error takes priority over flags. Remaining files are still inspected. The limit is an integer from 1 to 80. Each input must contain 1–10,000 blocks within 2,000,000 UTF-16 code units. Use plain timestamps and blank lines between cues. See [limitations](install.md).
 
 [Report your sample results](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md)
+
+## Share counts without exposing filenames
+
+```sh
+node scripts/caption-check.cjs --summary --json examples/before-en.srt examples/after-en.srt
+```
+
+Summary mode replaces paths with input numbers, including unreadable files. It omits cue-level data and counts each flag separately. For the first sample, two cues overlap and one of those also exceeds the speed limit. That means two flagged cues, even though the flag counts add up to three. Review the output before sharing it. Use fictional examples for public issues.

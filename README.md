@@ -14,7 +14,7 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 ## Try the English timing challenge
 
-[Watch the 27-second demo and try both versions](https://editnerdman.github.io/caption-tools/check-en.html#challenge) · [Share a test result](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md)
+[Watch the 27-second demo and try both versions](https://editnerdman.github.io/caption-tools/check-en.html#challenge) · [Watch on YouTube](https://youtube.com/shorts/GK4908gm_p4) · [Share a test result](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md)
 
 **Using Premiere 2026 or another editor?** Export an SRT and use the browser checker or the [local batch command](docs/batch.md). No plug-in is needed for either workflow.
 
@@ -22,7 +22,7 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 node scripts/caption-check.cjs examples/before-en.srt examples/after-en.srt
 ```
 
-Use Node.js 24 from the repository root. Exit 1 is expected for the flagged first file. Add `--json` for a report without caption text.
+Use Node.js 24 from the repository root. Exit 1 is expected for the flagged first file. Use `--summary --json` to omit filenames, timestamps and caption text.
 
 ## Try the Premiere panel in a minute
 
