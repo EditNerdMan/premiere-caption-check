@@ -67,7 +67,7 @@ function shiftedPairs(x,y,shift) {
   return pairs.length ? pairs : null;
 }
 
-// A group must fill an isolated window between verified anchors.
+// Each group must fill its own span.
 // Keep word boundaries (including Korean spacing) and all punctuation.
 function group(x,y,shift,ordered) {
   if (Math.min(x.length,y.length)!==1 || Math.max(x.length,y.length)<2) return null;
@@ -79,6 +79,23 @@ function group(x,y,shift,ordered) {
   if (!ordered || startMs!==shift || endMs!==shift || parts.some((r,k)=>k && parts[k-1].end!==r.start))
     return {type:'review'};
   return {type:split?'split':'merge',startMs,endMs};
+}
+
+// Ordered, non-overlapping cues allow a linear sweep. A shared start and
+// matching outer end isolate a group even when the next cue also changed.
+function* spans(a,b,i,j,p,q,shift) {
+  while (i<p && j<q) {
+    const delta=a[i].start+shift-b[j].start;
+    if (delta<0) { i++; continue; }
+    if (delta>0) { j++; continue; }
+    const end=Math.max(a[i].end+shift,b[j].end);
+    const u=i,v=j;
+    while (i<p && a[i].end+shift<=end) i++;
+    while (j<q && b[j].end<=end) j++;
+    if (a[i-1].end+shift!==end || b[j-1].end!==end || (i===u+1 && j===v+1)) continue;
+    const match=group(a.slice(u,i),b.slice(v,j),shift,true);
+    if (match) yield [u,v,{...match,before:u+1,beforeEnd:i,after:v+1,afterEnd:j}];
+  }
 }
 
 function diff(before,after,{groups=false}={}) {
@@ -126,16 +143,27 @@ function diff(before,after,{groups=false}={}) {
   }
   const source = rows => rows.map(r=>r.raw).join('\n\n');
   const boundaries=[];
-  for (const [p,q] of [...anchors,[a.length,b.length]]) {
+  function addShiftedPairs(p,q) {
     if (shift && i<p && j<q) {
       const pairs=shiftedPairs(a.slice(i,p),b.slice(j,q),shift);
       if (pairs) for (const [u,v] of pairs) boundaries.push([i+u,j+v]);
     }
+  }
+  for (const [p,q] of [...anchors,[a.length,b.length]]) {
+    if (allowGroups && i<p && j<q) {
+      for (const [u,v,span] of spans(a,b,i,j,p,q,shift)) {
+        addShiftedPairs(u,v);
+        boundaries.push([u,v,span]);
+        i=span.beforeEnd;
+        j=span.afterEnd;
+      }
+    }
+    addShiftedPairs(p,q);
     boundaries.push([p,q]);
     i=p+1; j=q+1;
   }
   i=0; j=0;
-  for (const [p,q] of boundaries) {
+  for (const [p,q,span] of boundaries) {
     if (i < p && j < q) {
       const x=a.slice(i,p), y=b.slice(j,q);
       const match=groups && group(x,y,shift,allowGroups);
@@ -163,6 +191,13 @@ function diff(before,after,{groups=false}={}) {
         changes.push({type:'added',before:null,after:j+1});
         counts.added++;
       }
+    }
+    if (span) {
+      counts[span.type]++;
+      changes.push(span);
+      i=span.beforeEnd;
+      j=span.afterEnd;
+      continue;
     }
     if (p===a.length) break;
     const startMs=b[q].start-a[p].start, endMs=b[q].end-a[p].end;

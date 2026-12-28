@@ -52,3 +52,42 @@ test('CLI counts both operations across an anchor and supports either flag order
     assert.doesNotMatch(result.stdout,/Open|출발|groups-original/);
   }
 });
+
+test('adjacent split and merge without an unchanged cue between them',()=>{
+  const read=side=>require('node:fs').readFileSync('examples/groups-'+side+'.srt','utf8')
+    .trim().split(/\r?\n\r?\n/).filter(block=>!block.includes('Ready')).join('\n\n');
+  const a=read('original'),b=read('revision');
+  const positions=r=>r.changes.map(c=>[c.type,c.before,c.beforeEnd,c.after,c.afterEnd]);
+  assert.deepEqual(positions(compare(a,b)),[['split',1,1,1,2],['merge',2,3,3,3]]);
+  assert.deepEqual(positions(compare(b,a)),[['merge',1,2,1,1],['split',3,3,2,3]]);
+  assert.equal(diff(a,b).counts.added,1);
+});
+test('repeated adjacent groups keep export offsets and surrounding edits',()=>{
+  const anchors=s=>[1,2,3].map(k=>cue(k+s,k+s+1,'title '+k));
+  const a=join(...anchors(0),cue(4,5,'Old'),cue(5,7,'Yes Yes'),cue(7,9,'Yes Yes'));
+  const b=join(...anchors(30),cue(34,35,'New'),...[35,36,37,38].map(k=>cue(k,k+1,'Yes')),cue(39,40,'End'));
+  const r=compare(a,b);
+  assert.deepEqual(r.changes.slice(3).map(c=>[c.type,c.before,c.after,c.startMs]),[
+    ['both',4,4,30000],['split',5,5,30000],['split',6,7,30000],['added',null,9,undefined]]);
+  const back=compare(b,a);
+  assert.equal(back.counts.merge,2);
+  assert.equal(back.counts.removed,1);
+  assert.equal(back.changes[5].endMs,-30000);
+});
+test('internal gap is reviewed separately from the next clean group',()=>{
+  const a=join(whole,cue(3,5,'A B'));
+  const b=join(cue(0,1,'출발할'),cue(2,3,'시간입니다'),cue(3,4,'A'),cue(4,5,'B'));
+  assert.deepEqual(compare(a,b).changes.map(c=>[c.type,c.before,c.afterEnd]),[
+    ['review',1,2],['split',2,4]]);
+});
+
+test('the cue limit supports 5,000 consecutive identical splits',()=>{
+  const time=n=>new Date(n*1000).toISOString().slice(11,23).replace('.',',');
+  const line=(n,d,t)=>time(n)+' --> '+time(n+d)+'\n'+t;
+  const a=Array.from({length:5000},(_,i)=>line(2*i,2,'Yes Yes')).join('\n\n');
+  const b=Array.from({length:10000},(_,i)=>line(i,1,'Yes')).join('\n\n');
+  const r=compare(a,b);
+  assert.equal(r.counts.split,5000);
+  assert.equal(r.changes.length,5000);
+  assert.equal(r.changes.at(-1).afterEnd,10000);
+});
