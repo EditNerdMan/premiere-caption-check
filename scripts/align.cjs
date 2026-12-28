@@ -67,9 +67,25 @@ function shiftedPairs(x,y,shift) {
   return pairs.length ? pairs : null;
 }
 
-function diff(before,after) {
+// A group must fill an isolated window between verified anchors.
+// Keep word boundaries (including Korean spacing) and all punctuation.
+function group(x,y,shift,ordered) {
+  if (Math.min(x.length,y.length)!==1 || Math.max(x.length,y.length)<2) return null;
+  const split=x.length===1, parts=split?y:x, whole=split?x[0]:y[0];
+  const clean=r=>r.text.trim().replace(/\s+/gu,' ');
+  if (parts.some(r=>!clean(r)) || parts.map(clean).join(' ')!==clean(whole)) return null;
+  const startMs=y[0].start-x[0].start;
+  const endMs=y[y.length-1].end-x[x.length-1].end;
+  if (!ordered || startMs!==shift || endMs!==shift || parts.some((r,k)=>k && parts[k-1].end!==r.start))
+    return {type:'review'};
+  return {type:split?'split':'merge',startMs,endMs};
+}
+
+function diff(before,after,{groups=false}={}) {
   const a = cues(before), b = cues(after);
   const shift = offset(a,b);
+  const ordered=rows=>rows.every((r,k)=>!k || rows[k-1].end<=r.start);
+  const allowGroups=groups && ordered(a) && ordered(b);
   const key = (r,d) => (r.start+d)+','+(r.end+d)+':'+r.text;
   const left = unique(a,r=>key(r,shift)), right = unique(b,r=>key(r,0));
   const anchors = [];
@@ -77,11 +93,16 @@ function diff(before,after) {
     const j = right.get(id);
     if (i < 0 || !(j >= 0)) continue;
     // A reorder invalidates the ordered time-anchor shortcut.
-    if (anchors.length && anchors[anchors.length-1][1] >= j) return compareWindow(before,after);
+    if (anchors.length && anchors[anchors.length-1][1] >= j) {
+      const report=compareWindow(before,after);
+      if(groups) Object.assign(report.counts,{split:0,merge:0});
+      return report;
+    }
     anchors.push([i,j]);
   }
 
   const counts = {unchanged:0,added:0,removed:0,text:0,timing:0,both:0,review:0};
+  if(groups) Object.assign(counts,{split:0,merge:0});
   const changes = [];
   let i=0,j=0;
   // When one identical occurrence disappears, selecting a particular copy
@@ -117,12 +138,16 @@ function diff(before,after) {
   for (const [p,q] of boundaries) {
     if (i < p && j < q) {
       const x=a.slice(i,p), y=b.slice(j,q);
-      if (ambiguous(x,y)) {
+      const match=groups && group(x,y,shift,allowGroups);
+      if (match) {
+        counts[match.type]++;
+        changes.push({...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
+      } else if (ambiguous(x,y)) {
         counts.review++;
         changes.push({type:'review',before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
       } else {
         const part = compareWindow(source(x),source(y));
-        for (const name of Object.keys(counts)) counts[name] += part.counts[name];
+        for (const name of Object.keys(counts)) counts[name] += part.counts[name] ?? 0;
         for (const item of part.changes) {
           for (const field of ['before','beforeEnd']) if (item[field]!=null) item[field]+=i;
           for (const field of ['after','afterEnd']) if (item[field]!=null) item[field]+=j;

@@ -84,3 +84,15 @@ When a comparison contains uncertain ranges, select **Review only** to page thro
 **검토 구간만**을 누르면 대응 관계가 불확실한 구간만 모아 볼 수 있습니다. 위쪽 집계는 전체 비교 기준입니다. 각 행에는 원본과 수정본의 자막 순번이 표시되며 양 끝 순번도 포함됩니다. **전체 변경**을 누르면 기존 페이지로 돌아갑니다.
 
 Automated tests use a simulated picker with four ambiguous ranges across two filtered pages. This source build has not been tested in Premiere. The downloadable Lab remains 0.2.0.
+
+## Split and merge detection · CLI only
+
+```sh
+node scripts/caption-diff.cjs --groups examples/groups-original.srt examples/groups-revision.srt
+```
+
+Compare the [original](../examples/groups-original.srt) and [revision](../examples/groups-revision.srt). The first cue splits into #1–2, #2 stays the same at #3, and #3–4 merge into #4. Add `--summary` for totals. Without `--groups` the original JSON format is preserved.
+
+Each split or merge counts as one operation. Positions are one-based and inclusive through `beforeEnd` and `afterEnd`. Millisecond deltas describe the outside edges of the group. The matcher checks one cue against multiple consecutive cues in an isolated window between exact matches or file edges. It joins parts with spaces and normalizes whitespace and Unicode NFC. Punctuation and word boundaries must agree. Timing must be contiguous and match the original span after any established export offset. Matching words with gaps, overlaps or conflicting outer edges request manual review (exit 3). Adjacent edits without a separating match may still use ordinary comparisons.
+
+명령줄에서 `--groups`를 추가하면 자막 한 개를 여러 개로 나눈 경우와 그 반대를 각각 한 건으로 집계합니다. 예제 결과는 분할 1건, 병합 1건, 유지 1건입니다. 문구가 같아도 시간 공백이나 겹침, 양 끝 시각의 차이가 있으면 검토 대상으로 표시합니다. 두 변경 사이에 기준 자막이 없으면 일반 비교 결과가 나올 수 있습니다. 현재 배포한 패널에는 이 옵션이 없습니다.
