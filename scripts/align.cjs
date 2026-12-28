@@ -191,9 +191,20 @@ function diff(before,after,{groups=false,times=false}={}) {
   const a = cues(before), b = cues(after);
   function finish(report) {
     if (times) for (const row of report.changes) {
-      const includeGaps=row.reason==='internal_gap';
+      const includeGaps=row.reason==='internal_gap' || row.reason==='outer_timing';
       row.beforeTime=timeRange(a,row.before,row.beforeEnd,includeGaps);
       row.afterTime=timeRange(b,row.after,row.afterEnd,includeGaps);
+      if (row.reason==='outer_timing') {
+        // Group review ranges are inclusive and ordered. Keep observed changes
+        // separate from deviations relative to the inferred export offset.
+        const startMs=b[row.after-1].start-a[row.before-1].start;
+        const endMs=b[row.afterEnd-1].end-a[row.beforeEnd-1].end;
+        row.edges={
+          startMs,endMs,offsetMs:shift,
+          residualStartMs:startMs-shift,residualEndMs:endMs-shift,
+          durationChangeMs:endMs-startMs
+        };
+      }
       if (row.reason==='timeline_order_or_overlap') {
         const leftConflict=timelineA.explain(row.before,row.beforeEnd);
         const rightConflict=timelineB.explain(row.after,row.afterEnd);

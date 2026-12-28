@@ -170,3 +170,22 @@ The [first file](../examples/groups-duplicate.srt) contains two copies at 00:00:
 For each `duplicate_timing` review, `duplicates` lists each set of matching captions with unequal copy counts across the two files. Each side shows its positions, count and actual SRT times, even when the exports have different time origins. The text stays out of the report. Several sets can share a single review range.
 
 첫 파일의 2번과 3번은 시각과 문구가 같습니다. 두 번째 파일에는 2번 하나만 남습니다. 어느 쪽이 삭제됐는지 단정하지 않고 양쪽의 순번, 개수, 실제 시각을 표시합니다. 같은 검토 구간에서 여러 묶음의 개수가 달라지면 각 묶음을 따로 확인할 수 있습니다.
+
+### Check a trim after an export shift · 전체 이동과 개별 길이 변경 구분
+
+```sh
+node scripts/caption-diff.cjs --review-only --times examples/shift-original.srt examples/shift-edges.srt
+```
+
+The [revision](../examples/shift-edges.srt) moves the program by 30 seconds. Compare original cue 4 with revised cues 4–5. The first word starts 100 ms later than expected and the last word ends 200 ms earlier. Listen around **00:00:36,100–00:00:36,800** to check whether the shorter display was intentional.
+
+| Field in `edges` | Example (ms) | Meaning |
+| --- | ---: | --- |
+| `startMs`, `endMs` | +30100, +29800 | Observed changes from original to revision |
+| `offsetMs` | +30000 | Estimated export shift, zero when no shift is applied |
+| `residualStartMs`, `residualEndMs` | +100, −200 | Observed changes minus the export shift |
+| `durationChangeMs` | −300 | Change in the full span, including any gaps |
+
+With `--times`, an `outer_timing` review includes these fields and any internal gaps on each side. The review counts once even if both edges and a gap changed. No retiming is applied to the files.
+
+예제에서는 전체가 30초 뒤로 이동했습니다. 그 차이를 빼면 수정본 4~5번은 원본 4번보다 100ms 늦게 시작하고 200ms 일찍 끝납니다. 전체 구간은 300ms 짧아졌습니다. 중간 공백도 있으면 위치와 길이를 함께 표시하며 검토 건수는 한 건으로 집계합니다.

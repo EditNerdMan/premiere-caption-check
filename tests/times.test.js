@@ -144,3 +144,37 @@ test('duplicate timestamps keep both export origins and absolute positions',()=>
   assert.deepEqual(diff(b,a,{groups:true,times:true}).changes.at(-1).duplicates,
     [{before:d.after,after:d.before}]);
 });
+
+test('outer timing separates an export shift from a trim in either direction',()=>{
+  const a=load('shift-original'), b=load('shift-edges');
+  for (const [x,y,sign] of [[a,b,1],[b,a,-1]]) {
+    const r=diff(x,y,{groups:true,times:true});
+    assert.equal(r.counts.review,1);
+    const row=r.changes.find(c=>c.type==='review');
+    assert.equal(row.reason,'outer_timing');
+    assert.deepEqual(row.edges,{
+      startMs:sign*30100,endMs:sign*29800,offsetMs:sign*30000,
+      residualStartMs:sign*100,residualEndMs:sign*(-200),durationChangeMs:sign*(-300)
+    });
+    assert.ok(r.changes.filter(c=>c!==row).every(c=>!('edges' in c)));
+    assert.ok(diff(x,y,{groups:true}).changes.every(c=>!('edges' in c)));
+    assert.doesNotMatch(JSON.stringify(r),/Platform|Doors closing/);
+  }
+});
+
+test('equal movement without enough anchors does not imply a global shift',()=>{
+  const a='00:00:01,000 --> 00:00:03,000\nOne two';
+  const b='00:00:02,000 --> 00:00:03,000\nOne\n\n00:00:03,000 --> 00:00:04,000\ntwo';
+  assert.deepEqual(check(a,b).edges,{startMs:1000,endMs:1000,offsetMs:0,
+    residualStartMs:1000,residualEndMs:1000,durationChangeMs:0});
+});
+
+test('resegmentation can have both an outer trim and an internal gap',()=>{
+  const a=[line(1,3,'One two'),line(3,6,'three')].join('\n\n');
+  const b=[line(1,2,'One'),line(3,5,'two three')].join('\n\n');
+  const row=check(a,b);
+  assert.equal(row.reason,'outer_timing');
+  assert.equal(row.edges.residualStartMs,0);
+  assert.equal(row.edges.residualEndMs,-1000);
+  assert.equal(row.afterTime.gaps[0].durationMs,1000);
+});
