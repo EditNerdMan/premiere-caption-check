@@ -23,23 +23,30 @@ test('standalone browser worker builds reproducibly without runtime imports or s
   assert.doesNotMatch(code,/\b(require|fetch|importScripts|XMLHttpRequest|WebSocket|indexedDB|localStorage|eval|process|document)\b/);
   assert.equal(spawnSync(process.execPath,['scripts/build-worker.cjs'],{encoding:'utf8'}).stdout,code);
 });
-test('both languages and all views match CLI output exactly',()=>{
+for (const [a,b,reviews] of [
+  ['groups-original','groups-gap',1],
+  ['groups-original','groups-overlap',1],
+  ['groups-original','groups-revision',0],
+  ['groups-original','groups-duplicate',1],
+  ['groups-duplicate','groups-original',1],
+  ['groups-original','groups-original',0],
+  ['shift-original','shift-edges',1],
+  ['shift-original','shift-revision',0],
+  ['resegment-original','resegment-revision',0]
+]) test('worker and CLI agree: '+a+' to '+b,()=>{
   const run=worker();
-  for (const [a,b,language,view] of [
-    ['groups-original','groups-gap','ko','review'],
-    ['groups-original','groups-overlap','en','all'],
-    ['groups-duplicate','groups-original','ko','all'],
-    ['shift-original','shift-edges','en','review'],
-    ['resegment-original','resegment-revision','ko','summary'],
-    ['groups-original','groups-original','en','summary']
-  ]) {
-    const msg=run({before:load(a),after:load(b),language,view});
+  const before=load(a),after=load(b);
+  for (const language of ['ko','en']) for (const view of ['all','summary','review']) {
+    const context=language+' '+view;
+    const msg=run({before,after,language,view});
     const flags=view==='all'?[]:[view==='review'?'--review-only':'--summary'];
     const cli=spawnSync(process.execPath,['scripts/caption-diff.cjs','--report='+language,
       ...flags,file(a),file(b)],{encoding:'utf8'});
-    assert.equal(msg.ok,true);
-    assert.equal(cli.status,msg.counts.review?3:0);
-    assert.equal(msg.text+'\n',cli.stdout);
+    assert.equal(msg.ok,true,context);
+    assert.equal(msg.counts.review,reviews,context);
+    assert.equal(cli.status,reviews?3:0,context);
+    assert.equal(cli.stderr,'',context);
+    assert.equal(msg.text+'\n',cli.stdout,context);
     assert.doesNotMatch(JSON.stringify(msg),/Ready|Platform|the gate|출발할|examples\//);
   }
 });

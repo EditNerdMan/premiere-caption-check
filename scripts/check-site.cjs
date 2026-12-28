@@ -11,8 +11,14 @@ function checkSite(read) {
     const html=read(page);
     if (!html.includes('<html lang="'+lang+'"') || !html.includes('src="compare.js"'))
       throw Error(page+' language or script mismatch');
-    for (const id of ['diff','cmp-a','cmp-b','diff-example','diff-run','diff-only','diff-report','diff-save']) {
-      if (html.split('id="'+id+'"').length!==2) throw Error(page+' missing or duplicate '+id);
+    for (const id of ['diff','cmp-a','cmp-b','diff-example','diff-run','diff-only','diff-report',
+      'diff-sample','diff-share','diff-status','diff-actions','diff-source','diff-copy','diff-save']) {
+      if (html.match(new RegExp('\\sid="'+id+'"','g'))?.length!==1) throw Error(page+' missing or duplicate '+id);
+    }
+    for(const id of ['diff-copy','diff-save']) {
+      const button=html.match(/<button\b[^>]*>/g)?.find(tag=>tag.match(/\sid="([^"]+)"/)?.[1]===id);
+      const labels=button?.match(/\saria-describedby="([^"]+)"/)?.[1].split(/\s+/);
+      if(!labels?.includes('diff-source')) throw Error(page+' missing source description for '+id);
     }
     for(const file of ['docs/diff26.md',lang==='en'?'README.md':'docs/ko.md']) {
       const guide=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
