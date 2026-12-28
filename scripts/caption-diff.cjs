@@ -2,9 +2,15 @@
 'use strict';
 const fs=require('node:fs');
 const {diff}=require('./align.cjs');
-const args=process.argv.slice(2);
-const options=new Set();
-while (['--groups','--summary','--review-only','--times','--report=ko','--report=en'].includes(args[0])) options.add(args.shift());
+const flags=new Set(['--groups','--summary','--review-only','--times','--report=ko','--report=en','--help','-h']);
+const args=[],options=new Set();
+let literal=false,unknown=false;
+for(const arg of process.argv.slice(2)) {
+  if(literal || !arg.startsWith('-')) args.push(arg);
+  else if(arg==='--') literal=true;
+  else if(flags.has(arg)) options.add(arg);
+  else unknown=true;
+}
 const reports=[...options].filter(option=>option.startsWith('--report='));
 const language=reports[0]?.slice('--report='.length);
 const reviewOnly=options.has('--review-only');
@@ -53,9 +59,31 @@ function diagnose(sources) {
     }
   }
 }
-if(reports.length>1 || args.length!==2 || args.includes('--help')) {
-  console.error('node scripts/caption-diff.cjs [--summary] [--groups] [--review-only] [--times] [--report=ko|--report=en] original.srt revision.srt');
-  process.exitCode=args.includes('--help')?0:2;
+const usage='node scripts/caption-diff.cjs [--summary] [--groups] [--review-only] [--times] [--report=ko|--report=en] [--] original.srt revision.srt';
+if(options.has('--help') || options.has('-h')) {
+  console.log([
+    usage,
+    t('파일당 UTF-8 SRT, 자막 최대 10,000개, UTF-16 코드 단위 최대 2,000,000개.',
+      'UTF-8 SRT, up to 10,000 cues and 2,000,000 UTF-16 code units per file.'),
+    t('기본 출력은 JSON입니다. --groups는 분할·병합, --times는 시각을 포함합니다.',
+      'JSON is the default. --groups detects splits and merges. --times adds timestamps.'),
+    t('--report=ko 또는 --report=en은 분할·병합과 시각을 포함한 텍스트 보고서입니다.',
+      '--report=en or --report=ko prints a text report with grouping and timestamps.'),
+    t('--review-only는 검토 구간만 자세히 표시합니다. --summary는 집계만 남기며 우선 적용됩니다.',
+      '--review-only limits details to flagged ranges. --summary takes precedence and prints counts only.'),
+    t('하이픈으로 시작하는 파일명은 -- 뒤에 넣으세요.',
+      'Put names starting with a hyphen after --.'),
+    t('종료 코드 0 완료, 2 입력 오류, 3 보고서 완료 및 검토 필요.',
+      'Exit codes 0 complete, 2 invalid input, 3 report ready with ranges to review.'),
+    'node scripts/caption-diff.cjs --report='+(language || 'en')+' --review-only examples/groups-original.srt examples/groups-gap.srt'
+  ].join('\n'));
+} else if(unknown || reports.length>1 || args.length!==2) {
+  console.error(unknown?t('알 수 없는 옵션입니다. 파일명 앞에 --를 사용할 수 있습니다.',
+    'Unknown option. Use -- before filenames starting with a hyphen.'):
+    reports.length>1?t('보고서 언어를 하나만 선택하세요.','Choose one report language.'):
+    t('원본과 수정본을 순서대로 지정하세요.','Provide the original and revision in that order.'));
+  console.error(usage);
+  process.exitCode=2;
 } else {
   let sources;
   try {

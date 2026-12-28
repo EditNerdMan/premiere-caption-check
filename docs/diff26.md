@@ -50,6 +50,10 @@ Choose one language. Text reports automatically include grouping and SRT times. 
 
 한국어는 `--report=ko`, 영어는 `--report=en`을 사용하세요. 분할·병합과 시각 정보가 자동으로 포함됩니다. `--review-only`를 붙이면 전체 집계 아래에 검토할 구간만 표시합니다. `--summary`는 건수만 요약합니다. 세 예제의 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 보고서에는 대사와 파일 경로가 포함되지 않으며 입력 파일은 변경되지 않습니다.
 
+Run `node scripts/caption-diff.cjs --help` for a working example. Use `--` before both paths if either filename begins with a hyphen. Options after this separator are treated as literal paths.
+
+한국어 도움말과 예제는 `node scripts/caption-diff.cjs --report=ko --help`로 확인하세요. 파일명이 하이픈으로 시작하면 옵션을 먼저 쓰고 두 경로 앞에 `--`를 넣으세요.
+
 ### When the comparison stops · 비교가 중단될 때
 
 Exit 2 leaves stdout empty. For an input error, read stderr for the affected side and the first invalid cue position, when available. For example, **Revision #2** means the second block in the revised file, even if its SRT label is 99. Fix the timestamp or duration and run the same command again. Use `--report=ko` for Korean diagnostics.
