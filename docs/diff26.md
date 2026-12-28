@@ -111,7 +111,7 @@ The [gap example](../examples/groups-gap.srt) leaves 120 ms between the two part
 | --- | --- | --- |
 | `internal_gap` | Listen for a pause between parts. | 분할된 자막 사이의 공백이 의도된 것인지 확인하세요. |
 | `outer_timing` | Compare the first start and last end after any export shift. | 전체 시간 이동을 감안해 처음과 끝 시각을 대조하세요. |
-| `timeline_order_or_overlap` | Check both files for overlaps or out-of-order cues, including outside this range. | 두 파일 전체에서 겹침과 순서 역전을 확인하세요. |
+| `timeline_order_or_overlap` | Check for overlaps touching the range and out-of-order starts in either file. | 구간에 걸친 겹침과 두 파일의 시작 시각 순서를 확인하세요. |
 | `duplicate_timing` | Compare identical copies at the same time against the audio. | 같은 시각에 반복된 대사를 원음과 대조하세요. |
 | `alignment_limit` | Compare a smaller section around a known match. | 기준 대사 주변을 더 짧은 구간으로 나눠 비교하세요. |
 
@@ -125,7 +125,7 @@ node scripts/caption-diff.cjs --groups examples/resegment-original.srt examples/
 
 In the [original](../examples/resegment-original.srt), “the” ends cue 1. In the [revision](../examples/resegment-revision.srt), it starts cue 2. Grouped comparison reports one `resegment` operation for the two cues. Default comparison still reports two text edits.
 
-After individual splits and merges, the remaining range must contain at least two cues on each side. The complete wording must match after whitespace and NFC normalization, and the wording must be divided differently. Ordered, non-overlapping timelines with continuous coverage and matching outer times after any verified shift qualify. Gaps or inconsistent outer times request review. A range can cover several changed boundaries. Check the individual lines for reading rhythm.
+After individual splits and merges, the remaining range must contain at least two cues on each side. The complete wording must match after whitespace and NFC normalization, and the wording must be divided differently. Ordered timelines with continuous, non-overlapping coverage in the candidate range and matching outer times after any verified shift qualify. Gaps or inconsistent outer times request review. A range can cover several changed boundaries. Check the individual lines for reading rhythm.
 
 같은 문장의 단어가 옆 자막으로 이동한 경우입니다. 예제에서는 첫 자막의 마지막 단어가 두 번째 자막으로 넘어가므로 재분할 1건으로 집계됩니다. 양쪽 모두 자막이 두 개 이상이어야 하며, 전체 문구와 시간 범위가 같고 중간이 비지 않아야 합니다. 문구 배치가 그대로이고 시간만 달라진 경우는 재분할에서 제외합니다.
 
@@ -140,3 +140,9 @@ Use `--times` to show the original and revised SRT positions for each change. In
 `beforeTime` and `afterTime` use the earliest start and latest end in each range. An absent side is `null`. These are elapsed SRT timestamps. For a sequence with a different time origin, account for that offset before seeking. Signed changes remain in `startMs` and `endMs`. Omit `--review-only` to see every change. Summary output skips timestamps.
 
 예제에서 수정본 1번 자막이 끝나는 1초부터 1.120초까지 120ms가 비어 있습니다. `--times`를 붙이면 원본과 수정본의 구간별 시작·종료 시각을 확인할 수 있습니다. 구간 안에 공백이 여러 개면 각각의 위치와 길이를 표시합니다. SRT 파일 기준 시각이므로 프리미어 시퀀스의 시작 시각이 다르면 그 차이를 반영하세요.
+
+### Overlaps outside the edit · 다른 구간의 겹침
+
+With cue starts in order, a split at 0–2 seconds can still be recognized when unchanged captions at 5–7 and 6–8 seconds overlap. A cue that extends into the proposed split still blocks automatic grouping, even if several shorter captions follow its start. End and start times that meet exactly are allowed. Out-of-order starts anywhere in either file disable automatic grouping.
+
+두 파일의 시작 시각이 순서대로 배열되어 있다면, 뒤쪽 5~7초와 6~8초 자막이 겹쳐도 앞쪽 0~2초의 분할은 인식할 수 있습니다. 앞에서 시작한 긴 자막이 분할 구간에 걸치면 검토가 필요합니다. 자막이 끝나는 시각과 다음 자막이 시작하는 시각이 같으면 겹침으로 보지 않습니다.

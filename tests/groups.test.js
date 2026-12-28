@@ -159,3 +159,34 @@ test('uncertain resegmentation reports a gap or boundary conflict',()=>{
   assert.deepEqual(compare(a,b).reviewReasons,{internal_gap:1});
   assert.deepEqual(compare(a,join(cue(0,2,'One'),cue(2,5,'two three'))).reviewReasons,{outer_timing:1});
 });
+
+test('unrelated overlaps before and after a clean group do not block it',()=>{
+  const lead=join(cue(0,3,'lead'),cue(1,2,'second'));
+  const tail=join(cue(6,8,'later'),cue(7,9,'overlap'));
+  const a=join(lead,cue(3,6,'One two'),tail);
+  const b=join(lead,cue(3,4,'One'),cue(4,6,'two'),tail);
+  assert.deepEqual(compare(a,b).changes.map(c=>c.type),['split']);
+  assert.deepEqual(compare(b,a).changes.map(c=>c.type),['merge']);
+  const c=join(lead,cue(3,4,'One two'),cue(4,6,'three'),tail);
+  const d=join(lead,cue(3,5,'One'),cue(5,6,'two three'),tail);
+  assert.equal(compare(c,d).counts.resegment,1);
+});
+test('an earlier long cue crossing a short anchor still blocks grouping',()=>{
+  const lead=join(cue(0,5,'long'),cue(1,2,'short'));
+  const a=join(lead,cue(3,6,'One two'));
+  const b=join(lead,cue(3,4,'One'),cue(4,6,'two'));
+  for (const r of [compare(a,b),compare(b,a)]) {
+    assert.deepEqual(r.reviewReasons,{timeline_order_or_overlap:1});
+    assert.equal(r.counts.split+r.counts.merge,0);
+  }
+});
+test('a following cue crossing the group boundary still needs review',()=>{
+  const tail=cue(2,4,'overlap');
+  assert.deepEqual(compare(join(whole,tail),join(parts,tail)).reviewReasons,
+    {timeline_order_or_overlap:1});
+});
+test('out of order starts keep the conservative fallback',()=>{
+  const tail=join(cue(7,8,'late'),cue(4,5,'early'));
+  assert.deepEqual(compare(join(whole,tail),join(parts,tail)).reviewReasons,
+    {timeline_order_or_overlap:1});
+});

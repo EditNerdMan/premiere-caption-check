@@ -151,6 +151,21 @@ function timeRange(rows,first,last,includeGaps) {
   return range;
 }
 
+// With sorted starts, the greatest earlier end and the next start tell us
+// whether each cue touches an overlap. Prefix counts make range checks O(1).
+function isolatedRange(rows) {
+  const conflicts=new Uint32Array(rows.length+1);
+  let latestEnd=0;
+  for (let k=0;k<rows.length;k++) {
+    const {start,end}=rows[k];
+    if (k && start<rows[k-1].start) return ()=>false;
+    const overlap=start<latestEnd || (k+1<rows.length && end>rows[k+1].start);
+    conflicts[k+1]=conflicts[k]+Number(overlap);
+    latestEnd=Math.max(latestEnd,end);
+  }
+  return (from,to)=>conflicts[to]===conflicts[from];
+}
+
 function diff(before,after,{groups=false,times=false}={}) {
   const a = cues(before), b = cues(after);
   function finish(report) {
@@ -162,8 +177,8 @@ function diff(before,after,{groups=false,times=false}={}) {
     return groups ? describeReviews(report) : report;
   }
   const shift = offset(a,b);
-  const ordered=rows=>rows.every((r,k)=>!k || rows[k-1].end<=r.start);
-  const allowGroups=groups && ordered(a) && ordered(b);
+  const safeA=groups && isolatedRange(a), safeB=groups && isolatedRange(b);
+  const allowGroups=(i,j,p,q)=>groups && safeA(i,p) && safeB(j,q);
   const key = (r,d) => (r.start+d)+','+(r.end+d)+':'+r.text;
   const left = unique(a,r=>key(r,shift)), right = unique(b,r=>key(r,0));
   const anchors = [];
@@ -205,7 +220,7 @@ function diff(before,after,{groups=false,times=false}={}) {
   const source = rows => rows.map(r=>r.raw).join('\n\n');
   const boundaries=[];
   function addResidual(p,q) {
-    if (allowGroups && p-i>1 && q-j>1) {
+    if (p-i>1 && q-j>1 && allowGroups(i,j,p,q)) {
       const match=resegment(a.slice(i,p),b.slice(j,q),shift);
       if (match) {
         boundaries.push([i,j,{...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q}]);
@@ -218,7 +233,7 @@ function diff(before,after,{groups=false,times=false}={}) {
     }
   }
   for (const [p,q] of [...anchors,[a.length,b.length]]) {
-    if (allowGroups && i<p && j<q) {
+    if (i<p && j<q && allowGroups(i,j,p,q)) {
       for (const [u,v,span] of spans(a,b,i,j,p,q,shift)) {
         addResidual(u,v);
         boundaries.push([u,v,span]);
@@ -234,7 +249,7 @@ function diff(before,after,{groups=false,times=false}={}) {
   for (const [p,q,span] of boundaries) {
     if (i < p && j < q) {
       const x=a.slice(i,p), y=b.slice(j,q);
-      const match=groups && group(x,y,shift,allowGroups);
+      const match=groups && group(x,y,shift,allowGroups(i,j,p,q));
       if (match) {
         counts[match.type]++;
         changes.push({...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
