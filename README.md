@@ -12,6 +12,12 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 *Illustration of the bundled sample results. The panel reports text, not a graphical timeline. An editor made the timing changes.*
 
+## Caption Diff for Premiere 2026 · Preview
+
+[Download the separate preview and try the sample pair](docs/diff26.md) · [자막 변경점 비교 안내](docs/diff26.md#한국어)
+
+See which cues moved or changed wording between two SRT exports. Tested in Premiere Pro 26.0.2 on macOS. The stable Caption Check 1.2.0 panel still requires 27.0+.
+
 ## Try the English timing challenge
 
 [Watch the 27-second demo and try both versions](https://editnerdman.github.io/caption-tools/check-en.html#challenge) · [Watch on YouTube](https://youtube.com/shorts/GK4908gm_p4) · [Share a test result](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md)

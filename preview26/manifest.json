@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 5,
+  "id": "com.editnerdman.captiondiff26",
+  "name": "EditNerdMan Caption Diff 26 Preview",
+  "version": "0.1.1",
+  "main": "index.html",
+  "host": {"app":"premierepro","minVersion":"26.0.0"},
+  "entrypoints": [{
+    "type":"panel","id":"captionDiff26",
+    "label":{"default":"Caption Diff 26 Preview"},
+    "minimumSize":{"width":310,"height":340},
+    "preferredFloatingSize":{"width":430,"height":620}
+  }],
+  "requiredPermissions":{"localFileSystem":"request"}
+}
