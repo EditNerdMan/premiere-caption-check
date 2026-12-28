@@ -30,3 +30,13 @@ Unique text in order anchors the alignment. In between, ordered matching favors 
 ## 한국어
 
 독립 시험판입니다. 파일 페이지의 **Download raw file**로 설치 파일을 받고 SHA-256을 확인하세요. 기존 Caption Check와 별도로 설치됩니다. Premiere Pro 2026의 **창 → UXP 플러그인**에서 Caption Diff 26 Preview를 열고 **원본**, **수정** 순으로 SRT를 선택합니다. 양수는 뒤로 이동한 밀리초입니다. 예제는 2번 자막의 시작이 200ms, 종료가 700ms 늦어집니다. 반복 대사, 분할·병합과 문구 변경은 오인식할 수 있어 직접 대조하세요. 큰 변경은 검토 구간으로 표시하고 개별 집계에서 제외합니다. 이 도구는 타임라인이나 자막 파일을 수정하지 않습니다.
+
+## Repeated dialogue in the CLI
+
+The local command now matches repeated words such as “Yes” by checking the text **and both timestamps**. A combination must occur only once on each side, and the matches must remain in order. This helps locate a missing cue inside a long run of identical replies.
+
+For an export with a shifted time origin, the command looks for a consistent offset. At least three distinct lines that occur once in each file must agree on the same start and end shift, with at least 80% support among all shared unique lines. The report still shows the actual millisecond changes. The command does not retime either file.
+
+Repeated patterns can be ambiguous when timestamps coincide or an entire repeated passage moves by one cue. Check the audio before acting on any match. Large unresolved windows still request review. These extra checks apply to the CLI only. The installed 0.1.1 preview keeps its original matching behavior.
+
+명령줄 도구는 같은 대사가 여러 차례 나올 때 문구·시작·종료 시각을 함께 대조합니다. 전체 시간 이동을 추정해도 보고서에는 실제 이동량을 남깁니다. 반복 구간에서 여러 해석이 가능하면 음성과 대조하세요. 기존 패널 0.1.1의 동작은 유지됩니다.

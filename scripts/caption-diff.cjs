@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const fs=require('node:fs');
-const {diff}=require('../preview26/diff.js');
+const {diff}=require('./align.cjs');
 const args=process.argv.slice(2);
 const summary=args[0]==='--summary';
 if(summary) args.shift();
