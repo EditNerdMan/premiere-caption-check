@@ -158,3 +158,15 @@ In the [revision](../examples/groups-overlap.srt), cues 1 and 2 overlap from **0
 For a timeline review, each affected side identifies one conflicting pair by one-based file positions. An `overlap` can involve a cue outside the range. For unordered files, `order` points to the first pair of reversed starts in that file. Check that pair first and compare again after any corrections.
 
 수정본의 1번과 2번이 0.880초부터 1초까지 120ms 겹칩니다. `afterConflict`에서 두 자막의 순번과 겹친 시간을 확인하세요. 각 파일에서 원인이 되는 한 쌍씩 표시합니다. 시작 순서가 뒤바뀐 파일에서는 처음 역전된 두 자막의 순번과 시작 시각을 먼저 보여줍니다.
+
+### Identical copies · 같은 시간의 중복 자막
+
+```sh
+node scripts/caption-diff.cjs --review-only --times examples/groups-duplicate.srt examples/groups-original.srt
+```
+
+The [first file](../examples/groups-duplicate.srt) contains two copies at 00:00:02,000–00:00:03,000 (positions 2 and 3). The other file contains one (position 2). Both copies are equally plausible, so the report leaves the identity of the removed copy unresolved.
+
+For each `duplicate_timing` review, `duplicates` lists each set of matching captions with unequal copy counts across the two files. Each side shows its positions, count and actual SRT times, even when the exports have different time origins. The text stays out of the report. Several sets can share a single review range.
+
+첫 파일의 2번과 3번은 시각과 문구가 같습니다. 두 번째 파일에는 2번 하나만 남습니다. 어느 쪽이 삭제됐는지 단정하지 않고 양쪽의 순번, 개수, 실제 시각을 표시합니다. 같은 검토 구간에서 여러 묶음의 개수가 달라지면 각 묶음을 따로 확인할 수 있습니다.

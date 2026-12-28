@@ -111,3 +111,36 @@ test('first reversed start is reported even outside the blocked range',()=>{
     previousStart:'00:00:08,000',currentStart:'00:00:06,000'});
   assert.deepEqual(row.afterConflict.cues,[3,4]);
 });
+
+test('duplicate reviews list all mismatched copies without choosing a deletion',()=>{
+  const intro=line(0,1,'Intro');
+  const x=line(2,3,'Private A'), y=line(2,3,'Private B'), z=line(2,3,'Balanced');
+  const a=[intro,x,y,x,z,z].join('\n\n');
+  const b=[intro,y,x,y,z,z].join('\n\n');
+  const row=check(a,b);
+  const side=cues=>({cues,count:cues.length,start:'00:00:02,000',end:'00:00:03,000'});
+  assert.deepEqual(row.duplicates,[
+    {before:side([2,4]),after:side([3])},
+    {before:side([3]),after:side([2,4])}
+  ]);
+  assert.equal(row.reason,'duplicate_timing');
+  assert.doesNotMatch(JSON.stringify(row),/Private|Balanced/);
+  for(const options of [{},{times:true},{groups:true}]) {
+    assert.ok(!('duplicates' in diff(a,b,options).changes[0]));
+  }
+});
+
+test('duplicate timestamps keep both export origins and absolute positions',()=>{
+  const header=[line(0,1,'Intro'),line(1,2,'Middle'),line(2,3,'End')];
+  const x=line(4,5,'반복');
+  const a=[...header,x,x,x].join('\n\n');
+  const b=[...header,x].join('\n\n').replaceAll('00:00:0','00:00:3').normalize('NFD');
+  const r=diff(a,b,{groups:true,times:true});
+  assert.equal(r.counts.review,1);
+  assert.equal(r.counts.removed,0);
+  const [d]=r.changes.at(-1).duplicates;
+  assert.deepEqual(d.before,{cues:[4,5,6],count:3,start:'00:00:04,000',end:'00:00:05,000'});
+  assert.deepEqual(d.after,{cues:[4],count:1,start:'00:00:34,000',end:'00:00:35,000'});
+  assert.deepEqual(diff(b,a,{groups:true,times:true}).changes.at(-1).duplicates,
+    [{before:d.after,after:d.before}]);
+});

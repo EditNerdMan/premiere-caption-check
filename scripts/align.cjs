@@ -227,22 +227,33 @@ function diff(before,after,{groups=false,times=false}={}) {
   let i=0,j=0;
   // When one identical occurrence disappears, selecting a particular copy
   // would imply a precision the timestamps and text do not support.
-  function ambiguous(x,y) {
-    const balance = new Map();
-    for (const r of x) {
-      const id = key(r,shift);
-      const pair = balance.get(id) || [0,0];
-      pair[0]++;
+  function duplicateReview(x,y,firstA,firstB) {
+    const detailed=groups && times;
+    const balance=new Map();
+    for (const [k,r] of x.entries()) {
+      const id=key(r,shift);
+      const pair=balance.get(id) || {m:0,n:0};
+      pair.m++;
+      if (detailed) (pair.left ??= []).push(firstA+k);
       balance.set(id,pair);
     }
-    for (const r of y) {
-      const pair = balance.get(key(r,0));
-      if (pair) pair[1]++;
+    for (const [k,r] of y.entries()) {
+      const pair=balance.get(key(r,0));
+      if (!pair) continue;
+      pair.n++;
+      if (detailed) (pair.right ??= []).push(firstB+k);
     }
-    for (const [m,n] of balance.values()) {
-      if (n && m!==n) return true;
+    const duplicates=[];
+    const side=(positions,rows)=>{
+      const cue=rows[positions[0]-1];
+      return {cues:positions,count:positions.length,start:stamp(cue.start),end:stamp(cue.end)};
+    };
+    for (const pair of balance.values()) {
+      if (!pair.n || pair.m===pair.n) continue;
+      if (!detailed) return groups ? {reason:'duplicate_timing'} : {};
+      duplicates.push({before:side(pair.left,a),after:side(pair.right,b)});
     }
-    return false;
+    return duplicates.length ? {reason:'duplicate_timing',duplicates} : null;
   }
   const source = rows => rows.map(r=>r.raw).join('\n\n');
   const boundaries=[];
@@ -277,12 +288,13 @@ function diff(before,after,{groups=false,times=false}={}) {
     if (i < p && j < q) {
       const x=a.slice(i,p), y=b.slice(j,q);
       const match=groups && group(x,y,shift,allowGroups(i,j,p,q));
+      const duplicate=!match && duplicateReview(x,y,i+1,j+1);
       if (match) {
         counts[match.type]++;
         changes.push({...match,before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
-      } else if (ambiguous(x,y)) {
+      } else if (duplicate) {
         counts.review++;
-        changes.push({type:'review',...(groups?{reason:'duplicate_timing'}:{}),before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
+        changes.push({type:'review',...duplicate,before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
       } else {
         const part = compareWindow(source(x),source(y));
         for (const name of Object.keys(counts)) counts[name] += part.counts[name] ?? 0;
