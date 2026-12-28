@@ -1,5 +1,7 @@
 # Caption Diff 26 Preview · 자막 변경점 비교
 
+[Try Lab 0.2.0 for shifted exports and repeated dialogue](#lab26) · [시간 이동과 반복 대사 비교](#lab26)
+
 **0.1.1 · Independent preview for Premiere Pro 2026**  
 [Download CCX](../packages/preview26/Caption-Diff-26-Preview-0.1.1.ccx) · [SHA-256](../packages/preview26/SHA256SUMS) · [Original](../examples/before-en.srt) · [Revision](../examples/after-en.srt)
 
@@ -51,10 +53,16 @@ For example, a line originally at 6–7 seconds is rewritten at 36–36.8 second
 
 명령줄에서 문구와 시작·종료 시각이 모두 같은 자막의 사본 수가 달라져 어느 사본인지 판별하기 어려우면 해당 구간을 검토 대상으로 표시합니다. 전체 시간 이동을 확인한 뒤 한쪽 경계가 정확히 맞고 다른 쪽 차이가 250ms와 짧은 자막 길이의 25% 중 작은 값 이내이면 문구가 바뀐 자막도 대응할 수 있습니다. 겹치는 후보가 있으면 이 추정을 적용하지 않습니다. 검토 구간은 파일 순번 기준이며 양 끝을 포함합니다.
 
-## Caption Diff 26 Lab · developer build
+<a id="lab26"></a>
 
-Run `python3 scripts/lab26.py build-lab` from the repository root. This experimental build targets Premiere Pro 2026. Its separate ID `com.editnerdman.captiondiff26lab` leaves Preview 0.1.1 and Caption Check 1.2.0 intact. It uses a local file picker and has no network permission. The automated test exercises the unpacked panel with a simulated picker. Host compatibility remains unconfirmed for this build.
+## Caption Diff 26 Lab · 0.2.0
+
+[Download experimental CCX](../packages/lab26/Caption-Diff-26-Lab-0.2.0.ccx) · [SHA-256](../packages/lab26/SHA256SUMS)
+
+Choose **Download raw file**, verify the checksum, then open the CCX with Creative Cloud Desktop. Select **Window → UXP Plugins → Caption Diff 26 Lab**. For this exact build use the packaged CCX. A build from a later checkout may include newer matching logic.
+
+Run `python3 scripts/lab26.py build-lab` from the repository root. This experimental build targets Premiere Pro 2026. Its separate ID `com.editnerdman.captiondiff26lab` leaves Preview 0.1.1 and Caption Check 1.2.0 intact. It uses a local file picker and has no network permission. The automated test exercises the unpacked panel with a simulated picker. On macOS 26.3 with Premiere Pro 26.0.2 we opened the two fictional files below through the native picker, switched from Korean to English and checked all three pages using Tab and Return. Preview remained installed. This check covers exported files only. Windows, other versions and production workloads remain untested.
 
 Choose Demo or open [original](../examples/shift-original.srt) then [revision](../examples/shift-revision.srt). Expect 6 → 7 cues, five timing changes, one combined edit and one addition. Page 2 should show #4 shifted by +30000 / +29800 ms, the new #5 and the repeated reply moving from #5 to #6. Reverse the files to check removal and negative offsets.
 
-실험용 패널은 기존 설치본과 별도 ID를 씁니다. 예시를 누르거나 위 원본과 수정본을 순서대로 선택하세요. 두 번째 페이지에서 4번의 문구와 시간 변경, 5번 추가, 기존 5번이 6번으로 이동한 결과를 확인하세요. 이 빌드의 실제 호스트 호환성은 아직 검증 중입니다.
+실험용 패널은 기존 설치본과 별도 ID를 씁니다. 예시를 누르거나 위 원본과 수정본을 순서대로 선택하세요. 두 번째 페이지에서 4번의 문구와 시간 변경, 5번 추가, 기존 5번이 6번으로 이동한 결과를 확인하세요. macOS 26.3의 Premiere Pro 26.0.2에서 실제 파일 선택창으로 두 예제를 열고 한영 전환과 세 페이지의 결과를 확인했습니다. 시퀀스는 수정하지 않습니다. Windows와 다른 버전 및 방송 본편은 검증하지 않았습니다.
