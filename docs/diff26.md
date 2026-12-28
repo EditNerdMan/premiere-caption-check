@@ -50,6 +50,12 @@ Choose one language. Text reports automatically include grouping and SRT times. 
 
 한국어는 `--report=ko`, 영어는 `--report=en`을 사용하세요. 분할·병합과 시각 정보가 자동으로 포함됩니다. `--review-only`를 붙이면 전체 집계 아래에 검토할 구간만 표시합니다. `--summary`는 건수만 요약합니다. 세 예제의 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 보고서에는 대사와 파일 경로가 포함되지 않으며 입력 파일은 변경되지 않습니다.
 
+### When the comparison stops · 비교가 중단될 때
+
+Exit 2 leaves stdout empty. For an input error, read stderr for the affected side and the first invalid cue position, when available. For example, **Revision #2** means the second block in the revised file, even if its SRT label is 99. Fix the timestamp or duration and run the same command again. Use `--report=ko` for Korean diagnostics.
+
+입력 오류로 종료 코드 2가 나오면 보고서 대신 표준 오류에서 원본·수정본과 오류 원인을 확인하세요. **수정본 #2**는 SRT에 적힌 번호와 관계없이 수정본의 두 번째 자막입니다. 시각 형식이나 종료 시각을 고친 뒤 같은 명령을 다시 실행하세요. 파일 경로와 대사는 오류 안내에 표시되지 않습니다.
+
 ## Local JSON report
 
 With Node.js 24, from the repository root run
