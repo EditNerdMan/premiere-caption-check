@@ -45,6 +45,8 @@ Repeated patterns can be ambiguous when timestamps coincide or an entire repeate
 
 If several cues have identical wording and identical start and end times, a missing copy can be impossible to identify. When the number of matching copies differs within an ordered window and both sides still contain the cue, the CLI marks that window as `review`. The range uses inclusive, one-based positions in each file. Exit code 3 means you should inspect these ranges. It does not mean that the original file was modified.
 
-After a reliable global shift, consecutive rewritten lines can count as `both` when the window sizes match, starts are strictly increasing and both boundaries match the shift exactly. This is a timing-based estimate. Check the audio if dialogue was replaced or reordered.
+After establishing a global shift, the CLI can still pair rewritten lines around an insertion or deletion. Within an ordered, non-overlapping window, at least one endpoint must match the shift exactly. The other may differ by at most 250 ms or one quarter of the shorter cue, whichever is smaller. A competing overlap disables this shortcut for that window. The ordinary matcher then runs. This is a timing estimate, so check the audio.
 
-명령줄에서 문구와 시작·종료 시각이 모두 같은 자막의 사본 수가 달라져 어느 사본인지 판별하기 어려우면 해당 구간을 검토 대상으로 표시합니다. 전체 시간 이동량과 각 자막의 양쪽 경계가 정확히 맞으면 문구와 시간이 함께 바뀐 것으로 추정합니다. 검토 구간은 파일 순번 기준이며 양 끝을 포함합니다.
+For example, a line originally at 6–7 seconds is rewritten at 36–36.8 seconds after a 30-second shift. The detailed report shows `both` with `startMs: 30000` and `endMs: 29800`. Reversing the files reverses the signs.
+
+명령줄에서 문구와 시작·종료 시각이 모두 같은 자막의 사본 수가 달라져 어느 사본인지 판별하기 어려우면 해당 구간을 검토 대상으로 표시합니다. 전체 시간 이동을 확인한 뒤 한쪽 경계가 정확히 맞고 다른 쪽 차이가 250ms와 짧은 자막 길이의 25% 중 작은 값 이내이면 문구가 바뀐 자막도 대응할 수 있습니다. 겹치는 후보가 있으면 이 추정을 적용하지 않습니다. 검토 구간은 파일 순번 기준이며 양 끝을 포함합니다.

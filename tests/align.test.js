@@ -96,3 +96,59 @@ test('consecutive rewrites with a common offset preserve their individual positi
  const r=diff(srt(a),srt(b));
  assert.deepEqual(r.changes.filter(v=>v.type==='both').map(v=>[v.before,v.after,v.startMs]),[[3,3,10000],[4,4,10000]]);
 });
+
+const span=(start,end,text)=>time(start)+' --> '+time(end)+'\n'+text;
+function shiftedWindow(x,y) {
+ const frame=(delta,rows)=>srt([cue(delta,'A'),cue(delta+2,'B'),...rows,cue(delta+20,'C')]);
+ return [frame(0,x),frame(30,y)];
+}
+test('a trimmed endpoint survives the global offset in both directions',()=>{
+ const [a,b]=shiftedWindow([cue(6,'Old')],[span(36,36.8,'New')]);
+ for(const [first,last,sign] of [[a,b,1],[b,a,-1]]) {
+  const r=diff(first,last);
+  assert.deepEqual(r.changes[2],{type:'both',before:3,after:3,startMs:sign*30000,endMs:sign*29800});
+ }
+});
+test('an insertion between two shifted rewrites preserves the two boundaries',()=>{
+ const [a,b]=shiftedWindow([cue(6,'Old'),cue(11,'Old 2')],
+  [span(36.2,37,'New'),cue(39,'Extra'),span(41,42.1,'New 2')]);
+ const r=diff(a,b);
+ assert.equal(r.counts.both,2);
+ assert.equal(r.counts.added,1);
+ assert.equal(r.counts.removed,0);
+ assert.deepEqual(r.changes.slice(2,5),[
+  {type:'both',before:3,after:3,startMs:30200,endMs:30000},
+  {type:'added',before:null,after:4},
+  {type:'both',before:4,after:5,startMs:30000,endMs:30100}]);
+ assert.deepEqual(diff(b,a).changes[3],{type:'removed',before:4,after:null});
+});
+test('weak or competing timing evidence does not force a rewrite',()=>{
+ for(const y of [[span(36,36.7,'Short')],[span(36.1,37.1,'Nearby')],
+                 [span(36,36.9,'A1'),span(36,37.1,'A2')]]) {
+  const r=diff(...shiftedWindow([cue(6,'Old')],y));
+  assert.equal(r.counts.both,0);
+ }
+});
+test('a small absolute trim is not enough for a short cue',()=>{
+ const r=diff(...shiftedWindow([span(6,6.2,'Old')],[span(36,36.1,'New')]));
+ assert.equal(r.counts.both,0);
+});
+test('without three votes a coincidental boundary match is insufficient',()=>{
+ const a=srt([cue(0,'A'),cue(2,'B'),cue(6,'Old')]);
+ const b=srt([cue(30,'A'),cue(32,'B'),span(36,36.9,'New')]);
+ assert.equal(diff(a,b).counts.both,0);
+});
+test('competing overlaps disqualify a match even when one end is exact',()=>{
+ const r=diff(...shiftedWindow([cue(6,'Old')],[span(36,36.9,'New'),span(36.9,37.2,'Extra')]));
+ assert.equal(r.counts.both,0);
+});
+test('timing offsets retain their true signs across the trim threshold',()=>{
+ for(let ms=0;ms<=260;ms+=10) {
+  const [a,b]=shiftedWindow([cue(6,'Old')],[span(36,37+ms/1000,'New')]);
+  for(const [first,last,sign] of [[a,b,1],[b,a,-1]]) {
+   const r=diff(first,last);
+   assert.equal(r.counts.both,ms<=250?1:0);
+   if(ms<=250) assert.equal(r.changes[2].endMs,sign*(30000+ms));
+  }
+ }
+});

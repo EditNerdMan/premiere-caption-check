@@ -42,6 +42,31 @@ function offset(a,b) {
   return 0;
 }
 
+// Look only between exact anchors. An extra caption may occupy a gap,
+// but it must not compete with another cue for either endpoint.
+function shiftedPairs(x,y,shift) {
+  if (!shift || !x.length || !y.length) return null;
+  const ordered = rows => rows.every((r,k)=>r.text && (!k || rows[k-1].end<=r.start));
+  if (!ordered(x) || !ordered(y)) return null;
+  const pairs=[];
+  let i=0,j=0;
+  while (i<x.length && j<y.length) {
+    const a=x[i], b=y[j];
+    const start=a.start+shift, end=a.end+shift;
+    if (end<=b.start) { i++; continue; }
+    if (b.end<=start) { j++; continue; }
+    const ds=Math.abs(start-b.start), de=Math.abs(end-b.end);
+    const shorter=Math.min(end-start,b.end-b.start);
+    // Any competing overlap, or two changed endpoints, invalidates
+    // the shortcut for the whole window. Fall back to ordered matching.
+    if ((ds && de) || Math.max(ds,de)>Math.min(250,shorter/4) ||
+        (i+1<x.length && x[i+1].start+shift<b.end) ||
+        (j+1<y.length && y[j+1].start<end)) return null;
+    pairs.push([i++,j++]);
+  }
+  return pairs.length ? pairs : null;
+}
+
 function diff(before,after) {
   const a = cues(before), b = cues(after);
   const shift = offset(a,b);
@@ -79,21 +104,22 @@ function diff(before,after) {
     return false;
   }
   const source = rows => rows.map(r=>r.raw).join('\n\n');
+  const boundaries=[];
   for (const [p,q] of [...anchors,[a.length,b.length]]) {
+    if (shift && i<p && j<q) {
+      const pairs=shiftedPairs(a.slice(i,p),b.slice(j,q),shift);
+      if (pairs) for (const [u,v] of pairs) boundaries.push([i+u,j+v]);
+    }
+    boundaries.push([p,q]);
+    i=p+1; j=q+1;
+  }
+  i=0; j=0;
+  for (const [p,q] of boundaries) {
     if (i < p && j < q) {
       const x=a.slice(i,p), y=b.slice(j,q);
       if (ambiguous(x,y)) {
         counts.review++;
         changes.push({type:'review',before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
-      } else if (shift && x.length===y.length && x.every((r,k) =>
-          (!k || r.start>x[k-1].start) &&
-          r.start+shift===y[k].start && r.end+shift===y[k].end)) {
-        // Exact alignment in the shifted timeline, original deltas in output.
-        x.forEach((r,k)=>{
-          const type=r.text===y[k].text?'timing':'both';
-          counts[type]++;
-          changes.push({type,before:i+k+1,after:j+k+1,startMs:shift,endMs:shift});
-        });
       } else {
         const part = compareWindow(source(x),source(y));
         for (const name of Object.keys(counts)) counts[name] += part.counts[name];
@@ -114,10 +140,11 @@ function diff(before,after) {
       }
     }
     if (p===a.length) break;
-    if (shift) {
-      changes.push({type:'timing',before:p+1,after:q+1,startMs:shift,endMs:shift});
-      counts.timing++;
-    } else counts.unchanged++;
+    const startMs=b[q].start-a[p].start, endMs=b[q].end-a[p].end;
+    const moved=startMs!==0 || endMs!==0;
+    const type=a[p].text===b[q].text ? (moved?'timing':'unchanged') : (moved?'both':'text');
+    counts[type]++;
+    if (type!=='unchanged') changes.push({type,before:p+1,after:q+1,startMs,endMs});
     i=p+1;
     j=q+1;
   }
