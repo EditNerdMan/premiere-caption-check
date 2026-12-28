@@ -2,6 +2,10 @@
 
 [Try Lab 0.2.0 for shifted exports and repeated dialogue](#lab26) · [시간 이동과 반복 대사 비교](#lab26)
 
+[Compare in the browser](https://editnerdman.github.io/caption-tools/check-en.html#diff) · [웹에서 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)
+
+For split and merge detection, choose **Try a sample** in the browser or use the grouped CLI report below. The downloadable Premiere 26 panels compare exported SRTs with a smaller set of change types.
+
 **0.1.1 · Independent preview for Premiere Pro 2026**  
 [Download CCX](../packages/preview26/Caption-Diff-26-Preview-0.1.1.ccx) · [SHA-256](../packages/preview26/SHA256SUMS) · [Original](../examples/before-en.srt) · [Revision](../examples/after-en.srt)
 
@@ -98,7 +102,7 @@ When a comparison contains uncertain ranges, select **Review only** to page thro
 
 Automated tests use a simulated picker with four ambiguous ranges across two filtered pages. This source build has not been tested in Premiere. The downloadable Lab remains 0.2.0.
 
-## Split and merge detection · CLI only
+## Split and merge detection · CLI and browser
 
 ```sh
 node scripts/caption-diff.cjs --groups examples/groups-original.srt examples/groups-revision.srt
@@ -212,3 +216,6 @@ Send a message with `before` and `after` as decoded UTF-8 SRT strings, `language
 A successful reply contains `ok: true`, whole-file `counts` and plain report `text`. A positive `counts.review` means manual review is needed. Invalid requests return only `ok: false`. Render with `textContent` and terminate the worker after processing or when the selection changes. The worker does not read files, fetch resources or persist the captions.
 
 브라우저용 비교 모듈은 원본과 수정본을 기기에서 비교하고 한영 보고서를 반환합니다. 파일당 UTF-8 기준 2MB와 자막 1만 개까지 처리합니다. 검토할 구간이 있어도 비교는 성공할 수 있습니다. 오류가 발생하면 원문과 오류 세부 내용을 반환하지 않습니다.
+
+
+From a checkout of this repository, run `node scripts/check-site.cjs ../caption-tools` with a local copy of the public site. The check reads both language pages, compares the worker with the local build and validates the report entry points without contacting the network.

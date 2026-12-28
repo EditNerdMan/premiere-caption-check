@@ -1,6 +1,6 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
-**[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Download the Premiere panel](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
+**[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Compare two SRTs](https://editnerdman.github.io/caption-tools/check-en.html#diff)** · **[Download Caption Check for Premiere 27.0+](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
 [한국어 가이드](docs/ko.md) · [Install guide](https://editnerdman.github.io/caption-tools/guide.html#en)
 
@@ -12,11 +12,19 @@ Catch an overlap before delivery. Open a UTF-8 SRT, inspect flagged cues, then c
 
 *Illustration of the bundled sample results. The panel reports text, not a graphical timeline. An editor made the timing changes.*
 
-## Caption Diff for Premiere 2026 · Preview
+## Compare two exports with Caption Diff
 
-[Download the separate preview and try the sample pair](docs/diff26.md) · [자막 변경점 비교 안내](docs/diff26.md#한국어)
+[Try the browser example](https://editnerdman.github.io/caption-tools/check-en.html#diff) · [한국어로 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)
 
-See which cues moved or changed wording between two SRT exports. Tested in Premiere Pro 26.0.2 on macOS. The stable Caption Check 1.2.0 panel still requires 27.0+.
+Choose **Try a sample**. The revision leaves a 120 ms gap between cues 1 and 2 and merges two later cues. Turn on **Show review ranges only** to isolate the gap. **Save TXT** exports the displayed report with positions and times. Dialogue and filenames stay out of the report.
+
+| Workflow | Where to start |
+| --- | --- |
+| Inspect wording, timing, splits, merges and resegmentation | [Browser comparison](https://editnerdman.github.io/caption-tools/check-en.html#diff) or [local commands](docs/diff26.md). Use UTF-8 SRT exports. |
+| Compare exported files inside Premiere 2026 | [Caption Diff 26 Lab 0.2.0](docs/diff26.md#lab26) or [Preview 0.1.1](docs/diff26.md). Both experimental builds were tested with samples on macOS and Premiere Pro 26.0.2. Grouped reports are available in the browser and CLI. |
+| Check a single SRT for reading speed and overlaps | [Browser checker](https://editnerdman.github.io/caption-tools/check-en.html) or the stable Caption Check 1.2.0 panel for Premiere 27.0+. |
+
+These comparisons use exported files and leave your timeline unchanged. Verify the suggested matches against the audio.
 
 ## Try the English timing challenge
 

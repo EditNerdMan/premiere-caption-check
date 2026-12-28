@@ -1,6 +1,6 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
-**[설치 없이 SRT 검사](https://editnerdman.github.io/caption-tools/check.html)** · **[프리미어 패널 내려받기](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
+**[설치 없이 SRT 검사](https://editnerdman.github.io/caption-tools/check.html)** · **[두 자막 파일 비교](https://editnerdman.github.io/caption-tools/check.html#diff)** · **[Premiere 27.0 이상용 Caption Check 내려받기](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
 [English](../README.md) · [설치 안내](https://editnerdman.github.io/caption-tools/guide.html)
 
@@ -12,7 +12,19 @@
 
 예제에서 편집자가 두 번째 자막을 2.800~3.300초에서 3.000~4.000초로 바꿨습니다. 위 그림은 결과를 설명하는 도해입니다. 패널에서는 글자로 표시합니다.
 
-## 설치와 첫 검사
+## Caption Diff로 수정본 검토하기
+
+[웹에서 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)을 열고 **상세 예시 보기**를 누르세요. 수정본의 1번과 2번 사이에는 120ms 공백이 있고, 뒤쪽 두 자막은 하나로 합쳐졌습니다. **검토 구간만 보기**로 공백을 찾은 뒤 **TXT 저장**을 누르면 현재 보고서를 저장합니다. 자막 순번과 시각이 포함되며 대사와 파일명은 제외됩니다.
+
+| 작업 | 사용할 도구 |
+| --- | --- |
+| 문구·시각 변경, 분할·병합·재분할 확인 | [웹 비교](https://editnerdman.github.io/caption-tools/check.html#diff) 또는 [로컬 명령줄](diff26.md)에서 UTF-8 SRT 두 개를 비교하세요. |
+| Premiere 2026에서 내보낸 자막 두 개 비교 | 별도 시험판 [Caption Diff 26 Lab 0.2.0](diff26.md#lab26) 또는 [Preview 0.1.1](diff26.md#한국어)을 사용하세요. 두 빌드 모두 macOS의 Premiere Pro 26.0.2에서 예제 파일로 확인했습니다. 분할·병합 보고서는 웹과 명령줄에서 제공합니다. |
+| 자막 파일 하나의 겹침과 읽기 속도 확인 | [웹 검사기](https://editnerdman.github.io/caption-tools/check.html) 또는 Premiere 27.0 이상용 Caption Check 1.2.0을 사용하세요. |
+
+비교 과정에서 타임라인은 바뀌지 않습니다. 변경점은 원음과 대조하세요.
+
+## Caption Check 설치와 첫 검사
 
 1. Premiere Pro 27.0 이상을 대상으로 만든 독립 배포용 빌드입니다. [최신 릴리스](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)에서 `EditNerdMan-Caption-Check-1.2.0.ccx`를 받고 [SHA-256](../packages/SHA256SUMS)을 대조하세요. 1.2.0은 1.1.0에서 이름과 버전만 바뀌었고 검사 기능은 같습니다. macOS 26.3의 Premiere Pro 27.0.0에 설치해 예제 파일로 실행을 확인했습니다. Windows는 확인하지 않았습니다.
 2. CCX를 열고 Creative Cloud 데스크탑 앱에서 배포자와 외부 플러그인 경고를 확인합니다. 설치가 차단된 환경에서는 브라우저 검사를 이용하세요.
