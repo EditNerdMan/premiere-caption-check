@@ -40,3 +40,11 @@ For an export with a shifted time origin, the command looks for a consistent off
 Repeated patterns can be ambiguous when timestamps coincide or an entire repeated passage moves by one cue. Check the audio before acting on any match. Large unresolved windows still request review. These extra checks apply to the CLI only. The installed 0.1.1 preview keeps its original matching behavior.
 
 명령줄 도구는 같은 대사가 여러 차례 나올 때 문구·시작·종료 시각을 함께 대조합니다. 전체 시간 이동을 추정해도 보고서에는 실제 이동량을 남깁니다. 반복 구간에서 여러 해석이 가능하면 음성과 대조하세요. 기존 패널 0.1.1의 동작은 유지됩니다.
+
+### When the CLI requests review
+
+If several cues have identical wording and identical start and end times, a missing copy can be impossible to identify. When the number of matching copies differs within an ordered window and both sides still contain the cue, the CLI marks that window as `review`. The range uses inclusive, one-based positions in each file. Exit code 3 means you should inspect these ranges. It does not mean that the original file was modified.
+
+After a reliable global shift, consecutive rewritten lines can count as `both` when the window sizes match, starts are strictly increasing and both boundaries match the shift exactly. This is a timing-based estimate. Check the audio if dialogue was replaced or reordered.
+
+명령줄에서 문구와 시작·종료 시각이 모두 같은 자막의 사본 수가 달라져 어느 사본인지 판별하기 어려우면 해당 구간을 검토 대상으로 표시합니다. 전체 시간 이동량과 각 자막의 양쪽 경계가 정확히 맞으면 문구와 시간이 함께 바뀐 것으로 추정합니다. 검토 구간은 파일 순번 기준이며 양 끝을 포함합니다.

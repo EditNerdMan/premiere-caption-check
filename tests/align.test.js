@@ -56,3 +56,43 @@ test('10k Korean repetitions with one deletion retain the final cue',()=>{
  assert.equal(r.counts.unchanged,9999);
  assert.deepEqual(r.changes,[{type:'removed',before:9999,after:null}]);
 });
+test('rewritten lines after a global shift preserve timing and text together',()=>{
+ const before=srt([cue(1,'A'),cue(3,'B'),cue(5,'Old'),cue(7,'C')]);
+ const after=srt([cue(31,'A'),cue(33,'B'),cue(35,'New'),cue(37,'C')]);
+ for(const [a,b,ms] of [[before,after,30000],[after,before,-30000]]) {
+  const r=diff(a,b);
+  assert.equal(r.counts.both,1);
+  assert.equal(r.counts.added+r.counts.removed,0);
+  assert.deepEqual(r.changes[2],{type:'both',before:3,after:3,startMs:ms,endMs:ms});
+ }
+});
+test('coincident duplicate replies with one missing cannot be assigned to an individual',()=>{
+ const x=cue(5,'Yes');
+ for(const [a,b] of [[[x,x],[x]],[[x],[x,x]]]){
+  const r=diff(srt([cue(0,'A'),...a,cue(9,'B')]),srt([cue(0,'A'),...b,cue(9,'B')]));
+  assert.equal(r.counts.unchanged,2);
+  assert.equal(r.counts.removed+r.counts.added,0);
+  assert.deepEqual(r.changes,[{type:'review',before:2,beforeEnd:a.length+1,after:2,afterEnd:b.length+1}]);
+ }
+});
+test('matching duplicate blocks are still unchanged',()=>{
+ const text=srt([cue(5),cue(5)]);
+ assert.equal(diff(text,text).counts.unchanged,2);
+});
+test('no anchor and indistinguishable duplicates also request review',()=>{
+ const r=diff(srt([cue(5),cue(5)]),srt([cue(5)]));
+ assert.equal(r.counts.review,1);
+});
+test('an unrelated insertion in a shifted export stays separate',()=>{
+ const a=srt([cue(1,'A'),cue(3,'B'),cue(5,'Old'),cue(7,'C')]);
+ const b=srt([cue(31,'A'),cue(33,'B'),cue(36,'Different'),cue(37,'C')]);
+ const r=diff(a,b);
+ assert.equal(r.counts.both,0);
+ assert.deepEqual([r.counts.removed,r.counts.added],[1,1]);
+});
+test('consecutive rewrites with a common offset preserve their individual positions',()=>{
+ const a=['A','B','Old 1','Old 2','C'].map((t,i)=>cue(i*2,t));
+ const b=['A','B','New 1','New 2','C'].map((t,i)=>cue(i*2+10,t));
+ const r=diff(srt(a),srt(b));
+ assert.deepEqual(r.changes.filter(v=>v.type==='both').map(v=>[v.before,v.after,v.startMs]),[[3,3,10000],[4,4,10000]]);
+});

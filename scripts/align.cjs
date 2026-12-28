@@ -55,19 +55,53 @@ function diff(before,after) {
     if (anchors.length && anchors[anchors.length-1][1] >= j) return compareWindow(before,after);
     anchors.push([i,j]);
   }
-  if (!anchors.length) return compareWindow(before,after);
+
   const counts = {unchanged:0,added:0,removed:0,text:0,timing:0,both:0,review:0};
   const changes = [];
   let i=0,j=0;
+  // When one identical occurrence disappears, selecting a particular copy
+  // would imply a precision the timestamps and text do not support.
+  function ambiguous(x,y) {
+    const balance = new Map();
+    for (const r of x) {
+      const id = key(r,shift);
+      const pair = balance.get(id) || [0,0];
+      pair[0]++;
+      balance.set(id,pair);
+    }
+    for (const r of y) {
+      const pair = balance.get(key(r,0));
+      if (pair) pair[1]++;
+    }
+    for (const [m,n] of balance.values()) {
+      if (n && m!==n) return true;
+    }
+    return false;
+  }
   const source = rows => rows.map(r=>r.raw).join('\n\n');
   for (const [p,q] of [...anchors,[a.length,b.length]]) {
     if (i < p && j < q) {
-      const part = compareWindow(source(a.slice(i,p)),source(b.slice(j,q)));
-      for (const name of Object.keys(counts)) counts[name] += part.counts[name];
-      for (const item of part.changes) {
-        for (const field of ['before','beforeEnd']) if (item[field]!=null) item[field]+=i;
-        for (const field of ['after','afterEnd']) if (item[field]!=null) item[field]+=j;
-        changes.push(item);
+      const x=a.slice(i,p), y=b.slice(j,q);
+      if (ambiguous(x,y)) {
+        counts.review++;
+        changes.push({type:'review',before:i+1,beforeEnd:p,after:j+1,afterEnd:q});
+      } else if (shift && x.length===y.length && x.every((r,k) =>
+          (!k || r.start>x[k-1].start) &&
+          r.start+shift===y[k].start && r.end+shift===y[k].end)) {
+        // Exact alignment in the shifted timeline, original deltas in output.
+        x.forEach((r,k)=>{
+          const type=r.text===y[k].text?'timing':'both';
+          counts[type]++;
+          changes.push({type,before:i+k+1,after:j+k+1,startMs:shift,endMs:shift});
+        });
+      } else {
+        const part = compareWindow(source(x),source(y));
+        for (const name of Object.keys(counts)) counts[name] += part.counts[name];
+        for (const item of part.changes) {
+          for (const field of ['before','beforeEnd']) if (item[field]!=null) item[field]+=i;
+          for (const field of ['after','afterEnd']) if (item[field]!=null) item[field]+=j;
+          changes.push(item);
+        }
       }
     } else {
       for (; i<p; i++) {
