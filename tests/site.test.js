@@ -4,9 +4,14 @@ const assert=require('node:assert/strict');
 const {checkSite}=require('../scripts/check-site.cjs');
 const {buildWorker}=require('../scripts/build-worker.cjs');
 const page=lang=>'<html lang="'+lang+'"><script src="compare.js"></script>'+
-  ['diff','cmp-a','cmp-b','diff-example','diff-run','diff-only','diff-report',
+  ['diff','cmp-a','cmp-b','diff-example','diff-run','diff-report',
     'diff-sample','diff-share','diff-status','diff-actions','diff-source']
     .map(id=>'<div id="'+id+'"></div>').join('')+
+  '<fieldset><legend>Report</legend>'+
+  ['all','only','summary'].map(view=>'<input type="radio" name="diff-view" id="diff-'+view+
+    '" aria-controls="diff-report"'+(view==='all'?' checked':'')+'>').join('')+'</fieldset>'+
+  '<p id="diff-issue" hidden><a href="https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md" '+
+  'referrerpolicy="no-referrer" aria-describedby="diff-privacy">Feedback</a><small id="diff-privacy">Public</small></p>'+
   '<button id="diff-copy" aria-describedby="diff-source"></button>'+
   '<button aria-describedby="diff-source" id="diff-save"></button>';
 const site={
@@ -35,3 +40,19 @@ test('export actions must describe the active report source in both languages',(
     ]) assert.throws(()=>checkSite(file=>file===name?bad:site[file]),/missing/);
   }
 });
+
+for(const name of ['check.html','check-en.html']) {
+  test(name+' requires three exclusive report choices with all selected initially',()=>{
+    for(const [from,to] of [
+      ['<legend>Report</legend>',''],['name="diff-view"','name="other"'],
+      ['type="radio"','type="checkbox"'],[' checked',''],
+      ['id="diff-summary"','id="diff-summary" checked']
+    ]) assert.throws(()=>checkSite(file=>file===name?site[file].replace(from,to):site[file]),/report/);
+  });
+  test(name+' rejects exposed feedback or a modified destination',()=>{
+    for(const [from,to] of [
+      [' hidden',''],['caption-diff.md','caption-diff.md&body=extra'],
+      ['no-referrer','origin'],['aria-describedby="diff-privacy"',''],['>Public<','><']
+    ]) assert.throws(()=>checkSite(file=>file===name?site[file].replace(from,to):site[file]),/feedback/);
+  });
+}

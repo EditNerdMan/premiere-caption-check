@@ -25,7 +25,21 @@ On macOS with Premiere Pro 26.0.2, the preview installed alongside Caption Check
 
 ## Local text report · 한영 자막 검토 보고서
 
-Run either command from the repository root with Node.js 24.
+| Browser report · 웹 보고서 | CLI option · 명령줄 옵션 | Gap sample · 공백 예시 |
+| --- | --- | --- |
+| All changes · 전체 변경 | `--report=en` or `--report=ko` | 120 ms gap and one merge · 120ms 공백과 병합 1건 |
+| Show review ranges only · 검토 구간만 보기 | Add `--review-only` | Full counts and gap details · 전체 집계와 공백 상세 |
+| Summary without cue numbers or times · 자막 번호와 시각을 뺀 요약 | Add `--summary` | Counts and reasons · 집계와 검토 사유 |
+
+Try the same gap sample locally with Node.js 24. Swap `en` for `ko` for Korean. For the other views, replace `--summary` with `--review-only` or leave it out.
+
+같은 공백 예시를 로컬에서 확인하려면 저장소 루트에서 아래 명령을 실행하세요. 한국어는 `--report=ko`를 사용합니다.
+
+```sh
+node scripts/caption-diff.cjs --report=en --summary examples/groups-original.srt examples/groups-gap.srt
+```
+
+Two more examples to try with Node.js 24 follow.
 
 ```sh
 node scripts/caption-diff.cjs --report=ko --review-only examples/shift-original.srt examples/shift-edges.srt
@@ -34,7 +48,7 @@ node scripts/caption-diff.cjs --report=en examples/groups-original.srt examples/
 
 Choose one language. Text reports automatically include grouping and SRT times. The Korean example isolates a trim after a 30-second shift. The English example shows a 120 ms overlap and a merge. Exit code 3 means the report is ready and contains ranges to review. Use `--summary` for counts or `--review-only` for flagged details with full totals. Without a language option the CLI still prints JSON.
 
-한국어는 `--report=ko`, 영어는 `--report=en`을 사용하세요. 분할·병합과 시각 정보가 자동으로 포함됩니다. `--review-only`를 붙이면 전체 집계 아래에 검토할 구간만 표시합니다. `--summary`는 건수만 요약합니다. 두 예제의 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 보고서에는 대사와 파일 경로가 포함되지 않으며 입력 파일은 변경되지 않습니다.
+한국어는 `--report=ko`, 영어는 `--report=en`을 사용하세요. 분할·병합과 시각 정보가 자동으로 포함됩니다. `--review-only`를 붙이면 전체 집계 아래에 검토할 구간만 표시합니다. `--summary`는 건수만 요약합니다. 세 예제의 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 보고서에는 대사와 파일 경로가 포함되지 않으며 입력 파일은 변경되지 않습니다.
 
 ## Local JSON report
 
