@@ -15,6 +15,19 @@ The included English pair has three cues. Cue 2 starts 200 ms later and ends 700
 
 On macOS with Premiere Pro 26.0.2, the preview installed alongside Caption Check. Both sample files were opened using the real UXP picker. Korean and English views displayed the same cue number and offsets. Windows, other host versions and production workloads are unverified. This preview reads exported SRT files. It cannot change a sequence or write back to an SRT.
 
+## Local text report · 한영 자막 검토 보고서
+
+Run either command from the repository root with Node.js 24.
+
+```sh
+node scripts/caption-diff.cjs --report=ko --review-only examples/shift-original.srt examples/shift-edges.srt
+node scripts/caption-diff.cjs --report=en examples/groups-original.srt examples/groups-overlap.srt
+```
+
+Choose one language. Text reports automatically include grouping and SRT times. The Korean example isolates a trim after a 30-second shift. The English example shows a 120 ms overlap and a merge. Exit code 3 means the report is ready and contains ranges to review. Use `--summary` for counts or `--review-only` for flagged details with full totals. Without a language option the CLI still prints JSON.
+
+한국어는 `--report=ko`, 영어는 `--report=en`을 사용하세요. 분할·병합과 시각 정보가 자동으로 포함됩니다. `--review-only`를 붙이면 전체 집계 아래에 검토할 구간만 표시합니다. `--summary`는 건수만 요약합니다. 두 예제의 종료 코드 3은 검토할 구간이 있다는 뜻입니다. 보고서에는 대사와 파일 경로가 포함되지 않으며 입력 파일은 변경되지 않습니다.
+
 ## Local JSON report
 
 With Node.js 24, from the repository root run
