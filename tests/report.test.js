@@ -53,3 +53,13 @@ test('large unresolved cases supply guidance without including text',()=>{
   assert.doesNotMatch(en,/Private/);
   assert.match(renderReport(report,'ko'),/비교 범위 초과 1/);
 });
+
+test('heavy recut guidance survives review-only and summary without changing counts',()=>{
+  const sample={before:125,after:75,counts:{added:0,removed:50,review:0},reviewReasons:{},changes:[]};
+  const snapshot=JSON.stringify(sample);
+  assert.match(renderReport(sample,'en',true),/Large edit possible[\s\S]*No ranges flagged/);
+  assert.match(renderReport({...sample,changes:undefined},'ko'),/대규모 편집 가능성/);
+  assert.doesNotMatch(renderReport({...sample,before:126,after:76},'en'),/Large edit/);
+  assert.doesNotMatch(renderReport({...sample,before:100,after:51,counts:{added:0,removed:49}},'ko'),/대규모 편집/);
+  assert.equal(JSON.stringify(sample),snapshot);
+});

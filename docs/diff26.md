@@ -60,6 +60,12 @@ Exit 2 leaves stdout empty. For an input error, read stderr for the affected sid
 
 입력 오류로 종료 코드 2가 나오면 보고서 대신 표준 오류에서 원본·수정본과 오류 원인을 확인하세요. **수정본 #2**는 SRT에 적힌 번호와 관계없이 수정본의 두 번째 자막입니다. 시각 형식이나 종료 시각을 고친 뒤 같은 명령을 다시 실행하세요. 파일 경로와 대사는 오류 안내에 표시되지 않습니다.
 
+### Checking a heavy recut · 분량을 크게 바꾼 경우
+
+If additions plus removals reach 50 and account for at least a quarter of the two cue counts combined, the browser and CLI text report suggest a spot check. This is a heuristic. A review count of zero does not establish that every match is correct. Compare consecutive exports and listen at the start, middle and end. The hint leaves JSON counts and exit codes unchanged.
+
+추가와 삭제의 합이 50개 이상이면서 두 파일의 전체 자막 수 합계의 25% 이상이면 웹과 명령줄 텍스트 보고서에 안내가 표시됩니다. 검토 구간이 0건이어도 매칭이 모두 정확하다는 뜻은 아닙니다. 원본과 최종본 사이에 중간본이 있다면 차례대로 비교하고 처음·중간·끝에서 원음과 대조하세요. 이 기준은 점검을 권하는 기준이며 JSON 집계와 종료 코드는 그대로입니다.
+
 ## Local JSON report
 
 With Node.js 24, from the repository root run

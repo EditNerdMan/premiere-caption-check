@@ -2,6 +2,8 @@
 
 **[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Compare two SRTs](https://editnerdman.github.io/caption-tools/check-en.html#diff)** · **[Download Caption Check for Premiere 27.0+](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
+**Can you spot the 120 ms gap?** [Try the fictional sample](https://editnerdman.github.io/caption-tools/check-en.html?sample=gap#diff) · [Join the public test for 10 editors on GitHub](https://github.com/EditNerdMan/premiere-caption-check/issues/2). No installation or upload. Keep real captions and screenshots private.
+
 [한국어 가이드](docs/ko.md) · [Install guide](https://editnerdman.github.io/caption-tools/guide.html#en)
 
 **Free for personal and paid editing work** · [Usage terms](NOTICE.md) · [GitHub Releases](https://github.com/EditNerdMan/premiere-caption-check/releases)

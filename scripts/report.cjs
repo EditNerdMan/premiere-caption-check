@@ -31,6 +31,13 @@ function renderReport(report,language,reviewOnly=false) {
   const range=r=>r.start+' → '+r.end;
   const sides=[['before',t('원본','Original')],['after',t('수정본','Revision')]];
   for (const [reason,n] of Object.entries(report.reviewReasons)) lines.push(issues[reason]+' '+n);
+  // A heavy recut can leave no ambiguous groups but many unmatched cues.
+  // This is a manual spot-check prompt, not a change to matching or exit codes.
+  const unmatched=report.counts.added+report.counts.removed;
+  if (unmatched>=50 && 4*unmatched>=report.before+report.after) {
+    lines.push(t('대규모 편집 가능성 · 추가·삭제가 많습니다. 검토 구간 수와 별개로 중간 수정본을 비교하고 처음·중간·끝을 원음과 대조하세요.',
+      'Large edit possible · Many cues were added or removed. Even with no flagged ranges, compare intermediate versions and check the start, middle and end against the audio.'));
+  }
   if (!report.changes) return lines.join('\n');
   lines.push('',reviewOnly?t('검토 대상만','Review only'):t('전체 변경','All changes'));
   if (!report.changes.length) lines.push(reviewOnly?t('검토 대상 없음','No ranges flagged'):t('변경 없음','No changes'));
