@@ -37,7 +37,7 @@ The local command now matches repeated words such as “Yes” by checking the t
 
 For an export with a shifted time origin, the command looks for a consistent offset. At least three distinct lines that occur once in each file must agree on the same start and end shift, with at least 80% support among all shared unique lines. The report still shows the actual millisecond changes. The command does not retime either file.
 
-Repeated patterns can be ambiguous when timestamps coincide or an entire repeated passage moves by one cue. Check the audio before acting on any match. Large unresolved windows still request review. These extra checks apply to the CLI only. The installed 0.1.1 preview keeps its original matching behavior.
+Repeated patterns can be ambiguous when timestamps coincide or an entire repeated passage moves by one cue. Check the audio before acting on any match. Large unresolved windows still request review. The experimental Lab build shares these CLI checks. The installed 0.1.1 preview keeps its original matching behavior.
 
 명령줄 도구는 같은 대사가 여러 차례 나올 때 문구·시작·종료 시각을 함께 대조합니다. 전체 시간 이동을 추정해도 보고서에는 실제 이동량을 남깁니다. 반복 구간에서 여러 해석이 가능하면 음성과 대조하세요. 기존 패널 0.1.1의 동작은 유지됩니다.
 
@@ -50,3 +50,11 @@ After establishing a global shift, the CLI can still pair rewritten lines around
 For example, a line originally at 6–7 seconds is rewritten at 36–36.8 seconds after a 30-second shift. The detailed report shows `both` with `startMs: 30000` and `endMs: 29800`. Reversing the files reverses the signs.
 
 명령줄에서 문구와 시작·종료 시각이 모두 같은 자막의 사본 수가 달라져 어느 사본인지 판별하기 어려우면 해당 구간을 검토 대상으로 표시합니다. 전체 시간 이동을 확인한 뒤 한쪽 경계가 정확히 맞고 다른 쪽 차이가 250ms와 짧은 자막 길이의 25% 중 작은 값 이내이면 문구가 바뀐 자막도 대응할 수 있습니다. 겹치는 후보가 있으면 이 추정을 적용하지 않습니다. 검토 구간은 파일 순번 기준이며 양 끝을 포함합니다.
+
+## Caption Diff 26 Lab · developer build
+
+Run `python3 scripts/lab26.py build-lab` from the repository root. This experimental build targets Premiere Pro 2026. Its separate ID `com.editnerdman.captiondiff26lab` leaves Preview 0.1.1 and Caption Check 1.2.0 intact. It uses a local file picker and has no network permission. The automated test exercises the unpacked panel with a simulated picker. Host compatibility remains unconfirmed for this build.
+
+Choose Demo or open [original](../examples/shift-original.srt) then [revision](../examples/shift-revision.srt). Expect 6 → 7 cues, five timing changes, one combined edit and one addition. Page 2 should show #4 shifted by +30000 / +29800 ms, the new #5 and the repeated reply moving from #5 to #6. Reverse the files to check removal and negative offsets.
+
+실험용 패널은 기존 설치본과 별도 ID를 씁니다. 예시를 누르거나 위 원본과 수정본을 순서대로 선택하세요. 두 번째 페이지에서 4번의 문구와 시간 변경, 5번 추가, 기존 5번이 6번으로 이동한 결과를 확인하세요. 이 빌드의 실제 호스트 호환성은 아직 검증 중입니다.
