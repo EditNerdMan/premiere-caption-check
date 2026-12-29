@@ -1,0 +1,60 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Director 26 · Review</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1118;color:#edf4fc;font:15px system-ui;margin:3vw}button,input,select{background:#1d2838;color:inherit;padding:9px;border:1px solid #354255;border-radius:5px;font:inherit}button{cursor:pointer}button:hover,button:focus{border-color:#85ebcf}main{display:grid;grid-template-columns:56% 42%;gap:2%}video,img{width:100%}aside{max-height:78vh;overflow:auto}article{border-bottom:1px solid #344253;padding:12px 2px}input{width:100%;margin:7px 0}small{color:#ffb675}strong,summary{color:#8eead3}header{display:flex;align-items:center;justify-content:space-between}#save{color:#092730;background:#8eead3}p{line-height:1.6}label{display:inline-block}label input{width:auto}@media(max-width:880px){main{display:block}}
+</style>
+<header><h2>Director <strong>26</strong>　/　Review</h2><button id="save">수정 CSV 저장</button></header>
+<main><section><video controls src="preview.mp4" id="player"></video>
+<p id="stats"></p><details open><summary>디자인 1–5</summary><img src="styles.jpg" alt="다섯 가지 스타일"></details>
+<p>시각을 누르면 원래 미리보기로 이동합니다. 변경 사항은 CSV를 저장한 뒤 같은 구간을 다시 렌더할 때 반영됩니다. 창을 닫기 전에 저장하세요.</p>
+<label>생성형 초안 불러오기 <input type="file" id="drafts" accept=".jsonl"></label>
+</section><div><label><input type="checkbox" id="issues"> 검토 항목만</label>　<label><input type="checkbox" id="ideas"> 상황 자막만</label><aside id="list"></aside></div></main>
+<script>
+'use strict';
+const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('DATA_TOKEN'),c=>c.charCodeAt(0))));
+const $=id=>document.getElementById(id);
+const make=(parent,type,text)=>{const e=document.createElement(type);e.textContent=text;parent.appendChild(e);return e};
+const suggestions=new Map(data.ideas.map(s=>[s.start,s]));
+$('stats').textContent=data.rows.length+'개　/　검토 '+data.rows.filter(r=>r.check).length+'개　/　상황 후보 '+suggestions.size+'개';
+function draw(){
+ $('list').replaceChildren();
+ for(const r of data.rows){
+  const idea=suggestions.get(r.start);
+  if(($('issues').checked&&!r.check)||($('ideas').checked&&!idea))continue;
+  const box=make($('list'),'article',''),time=r.start/data.fps;
+  make(box,'button',new Date(time*1000).toISOString().slice(11,23)).onclick=()=>{$('player').currentTime=time;$('player').play()};
+  make(box,'small','　'+r.check);
+  const input=make(box,'input','');input.value=r.text;input.setAttribute('aria-label','대사 '+r.start);input.oninput=()=>r.text=input.value;
+  for(const [k,values] of Object.entries({kind:['talk','focus','question'],design:[1,2,3,4,5],sound:['auto','off','low','mid','high']})){
+   const e=make(box,'select','');e.setAttribute('aria-label',k);
+   for(const v of values)make(e,'option',v);
+   e.value=r[k];e.onchange=()=>r[k]=e.value;
+  }
+  if(idea){
+   make(box,'p','원문　'+idea.quote);
+   for(const text of [idea.suggestion,idea.draft].filter(Boolean)){
+    make(box,'button','교체 제안　'+text).onclick=()=>{input.value=r.text=text};
+   }
+   make(box,'button','원문 복원').onclick=()=>{input.value=r.text=idea.quote};
+  }
+ }
+}
+$('issues').onchange=$('ideas').onchange=draw;
+$('drafts').onchange=async()=>{
+ try{
+ const rows=(await $('drafts').files[0].text()).trim().split(/\r?\n/).map(JSON.parse);
+ for(const row of rows)if(suggestions.has(row.frame)&&typeof row.draft==='string')suggestions.get(row.frame).draft=row.draft;
+ draw();
+ }catch{alert('초안 파일 형식을 확인하세요.')}
+};
+$('save').onclick=()=>{
+ if(data.rows.some(r=>!r.text.trim()))return alert('빈 대사를 먼저 수정하세요.');
+ const keys=['start','end','text','kind','design','sound'];
+ const csv=[keys.join(','),...data.rows.map(r=>keys.map(k=>{
+ let s=String(r[k]);if(k==='text'&&/^\s*[=+@'\-]/.test(s))s="'"+s;
+ return '"'+s.replaceAll('"','""')+'"';
+ }).join(','))].join('\r\n');
+ const a=document.createElement('a');a.download='revised.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+draw();
+</script></html>

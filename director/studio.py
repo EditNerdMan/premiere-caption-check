@@ -1,9 +1,9 @@
 """Local broadcast rough cut. All times are relative to the new sequence."""
 
 import argparse
+import base64
 import csv
 import functools
-import html
 import json
 import math
 import operator
@@ -21,6 +21,8 @@ import av
 import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
+
+import direction
 
 HERE = Path(__file__).resolve().parent
 FF = imageio_ffmpeg.get_ffmpeg_exe()
@@ -172,6 +174,7 @@ def profile(data, pdf=None):
         "version": 1,
         "colors": colors,
         "pages": pages,
+        "layout": direction.structure(pdf) if pdf else [],
         "heights": {
             k: round(median([c["h"] for c in cues if c["style"] == k], 0.05), 4)
             for k in ("lower", "display")
@@ -237,7 +240,43 @@ def paint(row, p, design, color, W, H, factor=1):
     plate = Image.new("RGBA", (math.ceil(w), math.ceil(h)))
     pen = ImageDraw.Draw(plate)
     dark = (10, 17, 30)
-    if design == 1:
+    if design == 4:
+        pen.polygon(
+            [(0, h - 1), (size * 0.3, 0), (w - 1, 0), (w - size * 0.3, h - 1)],
+            fill=(*dark, 240),
+        )
+        pen.polygon(
+            [(0, h - 1), (size * 0.3, 0), (size * 0.42, 0), (size * 0.12, h - 1)],
+            fill=color,
+        )
+        pen.polygon(
+            [
+                (w - 1, 0),
+                (w - size * 0.3, h - 1),
+                (w - size * 0.42, h - 1),
+                (w - size * 0.12, 0),
+            ],
+            fill=color,
+        )
+    elif design == 5:
+        pen.rounded_rectangle(
+            (0, 0, w - 1, h - 1),
+            int(size * 0.15),
+            fill=(*dark, 235),
+            outline=color,
+            width=max(2, round(size * 0.045)),
+        )
+        for xx in [pad * 0.4, w - pad * 0.4]:
+            pen.ellipse(
+                (
+                    xx - pad * 0.08,
+                    h * 0.5 - pad * 0.08,
+                    xx + pad * 0.08,
+                    h * 0.5 + pad * 0.08,
+                ),
+                fill=color,
+            )
+    elif design == 1:
         pen.rounded_rectangle((0, 0, w - 1, h - 1), int(0.23 * size), fill=(*dark, 224))
         pen.rounded_rectangle(
             (pad // 3, h * 0.25, pad // 3 + size * 0.07, h * 0.75), 2, fill=color
@@ -265,10 +304,11 @@ def paint(row, p, design, color, W, H, factor=1):
 
 def place(row, plate, W, H, p, samples, fps, exclude):
     w, h = plate.width / W, plate.height / H
+    margin = 1 if samples and samples[0].get("coarse") else 0.4
     targets = [
         s
         for s in samples
-        if row["start"] / fps - 0.4 <= s["t"] < row["end"] / fps + 0.11
+        if row["start"] / fps - margin <= s["t"] < row["end"] / fps + 0.11
     ]
     zones = (
         [(b, 0.035, 6) for s in targets for b in s["faces"]]
@@ -314,7 +354,14 @@ def place(row, plate, W, H, p, samples, fps, exclude):
     flags = []
     if cost > 0:
         flags.append("collision")
-    if not targets or len(targets) < (row["end"] - row["start"]) / fps / 0.4 - 1:
+    if (
+        not targets
+        or len(targets)
+        < (row["end"] - row["start"])
+        / fps
+        / (1 if samples and samples[0].get("coarse") else 0.4)
+        - 1
+    ):
         flags.append("vision")
     return (round(x * W), round(y * H)), flags
 
@@ -473,7 +520,6 @@ def clock(frame, fps):
 
 def review(out, rows, fps):
     srt = ""
-    buttons = ""
     fields = [
         "start",
         "end",
@@ -503,14 +549,20 @@ def review(out, rows, fps):
                 }
             )
             srt += f"{i}\n{a} --> {clock(row['end'], fps)}\n{text}\n\n"
-            buttons += f"""<button onclick="v.currentTime={row["start"] / fps};v.play()"><small>{a} · {row["kind"]} · {row["sound"]}</small><br>{html.escape(text)} <b>{html.escape(row["check"])}</b></button>"""
     (out / "captions.srt").write_text(srt)
+    webpage(out, rows, fps)
+
+
+def webpage(out, rows, fps):
+    suggestions = out / "suggestions.json"
+    data = {
+        "rows": rows,
+        "fps": fps,
+        "ideas": read(suggestions) if suggestions.exists() else [],
+    }
+    token = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode()
     (out / "index.html").write_text(
-        """<!doctype html><meta charset=utf-8><title>Director / Review</title>
-<style>body{margin:4%;background:#0d131c;color:white;font:16px system-ui}main{display:grid;grid-template-columns:3fr 2fr;gap:24px}video,img{width:100%}aside{overflow:auto;max-height:78vh}button{display:block;padding:14px;text-align:left;width:100%;border:none;border-bottom:1px solid #384153;color:white;background:#161f2b;font:inherit;cursor:pointer}button:hover{background:#283c4d}small{color:#8ae6d3}b{color:#ffb969;font-size:12px}@media(max-width:750px){main{display:block}}</style>
-<h2>EditNerdMan　/　방송 자막 가편집</h2><main><section><video id="v" controls src="preview.mp4"></video><p>시안 1 · 2 · 3　/　edit.csv 수정 후 다시 렌더</p><img src="styles.jpg"></section><aside>"""
-        + buttons
-        + "</aside></main>"
+        (HERE / "review.html").read_text().replace("DATA_TOKEN", token)
     )
 
 
@@ -534,9 +586,10 @@ def render(out, rows, p, rate, W, H, total, opts):
         design = int(
             row.get("design")
             or opts.design
+            or p.get("preferred", {}).get(row["kind"])
             or {"talk": 1, "question": 2, "focus": 3}[row["kind"]]
         )
-        if design not in (1, 2, 3):
+        if design not in (1, 2, 3, 4, 5):
             raise ValueError("Invalid design")
         plate = paint(row, p, design, color, W, H)
         pos, flags = place(row, plate, W, H, p, samples, fps, opts.exclude)
@@ -566,8 +619,8 @@ def render(out, rows, p, rate, W, H, total, opts):
         sec = sample["start"] / fps
         video.seek(int(sec / v.time_base), stream=v)
         frame = next(f.to_image() for f in video.decode(v) if f.time >= sec - 0.02)
-    strip = Image.new("RGB", (1440, round(480 * H / W)))
-    for n in [1, 2, 3]:
+    strip = Image.new("RGB", (2400, round(480 * H / W)))
+    for n in [1, 2, 3, 4, 5]:
         card = paint(sample, p, n, color, W, H)
         canvas = frame.copy()
         canvas.paste(
@@ -643,7 +696,7 @@ def render(out, rows, p, rate, W, H, total, opts):
             "-crf",
             "18",
             "-preset",
-            "veryfast",
+            "ultrafast" if total > 20000 else "veryfast",
             "-pix_fmt",
             "yuv420p",
             "-c:a",
@@ -702,6 +755,26 @@ def correct(rows, terms):
             row["check"] = (row.get("check", "") + " terms").strip()
 
 
+def align_tail(out, total, rate):
+    path = out / "program.wav"
+    with wave.open(str(path)) as f:
+        target = round(total * SR / rate)
+        delta = target - f.getnframes()
+        if abs(delta) > min(round(0.1 * SR), round(2 * SR / rate)):
+            raise ValueError("Check A/V duration")
+        if not delta:
+            return
+        with wave.open(str(out / "aligned.wav"), "wb") as dest:
+            dest.setparams(f.getparams())
+            left = target
+            while left:
+                size = min(left, SR)
+                dest.writeframesraw(f.readframes(size).ljust(size * 4, b"\0"))
+                left -= size
+    (out / "aligned.wav").replace(path)
+    dump(out / "tail.json", {"samplesAdded": delta})
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("target", type=Path)
@@ -712,26 +785,38 @@ def main():
     parser.add_argument("--page", type=int, default=0)
     parser.add_argument("--start", type=float, default=0)
     parser.add_argument("--seconds", type=float, default=60)
-    parser.add_argument("--design", type=int, choices=[1, 2, 3])
+    parser.add_argument("--design", type=int, choices=[1, 2, 3, 4, 5])
     parser.add_argument("--exclude", type=float, nargs=4, action="append", default=[])
     parser.add_argument("--model", type=Path, default=os.getenv("MODEL"))
     parser.add_argument("--edit", type=Path)
     parser.add_argument("--fx", type=Path)
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
+    parser.add_argument("--library", type=Path)
+    parser.add_argument("--approved", type=Path)
+    parser.add_argument("--bank", type=Path)
+    parser.add_argument(
+        "--draft-model", type=Path, default=os.getenv("DIRECTOR_DRAFT_MODEL")
+    )
     opts = parser.parse_args()
-    if opts.profile and (opts.ref or opts.pdf):
+    if (
+        (opts.profile or opts.library)
+        and (opts.ref or opts.pdf)
+        or (opts.library and opts.profile)
+    ):
         parser.error("Use profile or reference/PDF separately")
     if not opts.target.is_file() or not (
-        0 < opts.seconds <= 600 and 0 <= opts.start < 86400
+        0 < opts.seconds <= 7200 and 0 <= opts.start < 86400
     ):
-        parser.error("Check target or range (1–600 seconds)")
+        parser.error("Check target or range (1–7200 seconds)")
     if not opts.edit and not (opts.model and opts.model.is_dir()):
         parser.error("Provide a local MLX Whisper model")
     os.umask(0o077)
     out = opts.output.resolve()
     out.mkdir(mode=0o700)
-    if opts.profile:
+    if opts.library:
+        p = direction.library(opts.library)
+    elif opts.profile:
         p = read(opts.profile)
     else:
         if opts.ref and opts.ref.endswith(".json"):
@@ -745,7 +830,14 @@ def main():
     dump(out / "profile.json", p)
     src = opts.target.resolve()
     with av.open(str(src)) as movie:
-        native = float(movie.streams.video[0].average_rate)
+        video = movie.streams.video[0]
+        native = float(video.average_rate)
+        if video.duration:
+            opts.seconds = min(
+                opts.seconds, float(video.duration * video.time_base) - opts.start
+            )
+            if opts.seconds <= 0:
+                raise ValueError("Start after source end")
         if not movie.streams.audio:
             raise ValueError("Program audio required")
     rate = min(
@@ -774,6 +866,8 @@ def main():
         "veryfast",
         "-crf",
         15,
+        "-t",
+        opts.seconds,
         out / "picture.mp4",
         "-map",
         "0:a:0",
@@ -787,10 +881,13 @@ def main():
     )
     with av.open(str(out / "picture.mp4")) as movie:
         total = movie.streams.video[0].frames
-    with wave.open(str(out / "program.wav")) as f:
-        if abs(f.getnframes() / SR - total / float(rate)) > 0.10:
-            raise ValueError("Check A/V duration")
-    run(HERE / "guard-video", out / "picture.mp4", out / "vision.json")
+    align_tail(out, total, rate)
+    if total / float(rate) > 600:
+        run(HERE / "guard-video", out / "picture.mp4", out / "faces.json", "fast")
+        run(HERE / "director", out / "picture.mp4", out / "scan", 0, opts.seconds, 1)
+        join_scan(out, read(out / "scan/analysis.json"), read(out / "faces.json"))
+    else:
+        run(HERE / "guard-video", out / "picture.mp4", out / "vision.json")
     if opts.edit:
         rows = load_edit(opts.edit)
     else:
@@ -801,7 +898,82 @@ def main():
         correct(rows, read(opts.terms))
     if not rows:
         raise ValueError("No speech cues")
+    finish(out, rows, p, rate, total, opts)
+    if not opts.edit and opts.draft_model and read(out / "suggestions.json"):
+        import sys
+
+        result = subprocess.run(
+            [
+                os.getenv("DIRECTOR_DRAFT_PYTHON", sys.executable),
+                str(HERE / "draft.py"),
+                str(out / "suggestions.json"),
+                str(opts.draft_model),
+                str(out / "drafts.jsonl"),
+            ],
+            check=False,
+        )
+        if result.returncode:
+            print("Optional drafts unavailable. Main package is ready.")
+
+
+def join_scan(out, scan, faces):
+    if not faces or not scan["samples"]:
+        raise ValueError("Empty program scan")
+    for sample in faces:
+        t = sample["t"]
+        sample.update(
+            coarse=True,
+            text=[
+                [c[k] for k in ("x", "y", "w", "h")]
+                for c in scan["cues"]
+                if c["start"] - 0.5 <= t <= c["end"] + 0.25
+            ],
+        )
+    dump(out / "vision.json", faces)
+
+
+def finish(out, rows, p, rate, total, opts):
+    if opts.bank:
+        direction.index(opts.bank, out / "bank")
+        opts.fx = out / "bank"
+    if not opts.edit:
+        suggestions = direction.choose(
+            rows, p, load_edit(opts.approved) if opts.approved else []
+        )
+        dump(out / "suggestions.json", suggestions)
+        (out / "situations.srt").write_text(
+            "".join(
+                f"{i}\n{clock(r['start'], float(rate))} --> {clock(r['end'], float(rate))}\n{r['suggestion']}\n\n"
+                for i, r in enumerate(suggestions, 1)
+            )
+        )
+    dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)
+    verify(out, total, rows)
+
+
+def verify(out, total, rows):
+    from urllib.parse import unquote, urlsplit
+
+    root = ET.parse(out / "Director.xml")
+    paths = root.findall(".//pathurl")
+    assert_paths = [Path(unquote(urlsplit(x.text).path)) for x in paths]
+    if len(paths) != len(rows) + 4 or not all(x.is_file() for x in assert_paths):
+        raise ValueError("Missing XML media")
+    with av.open(str(out / "preview.mp4")) as f:
+        peak = max(float(np.abs(x.to_ndarray()).max()) for x in f.decode(audio=0))
+    qc = read(out / "qc.json")
+    qc.update(
+        xmlFiles=len(paths),
+        collisions=sum("collision" in r["check"] for r in rows),
+        fast=sum("speed" in r["check"] for r in rows),
+        previewPeak=round(db(np.array([peak])), 2),
+    )
+    dump(out / "qc.json", qc)
+    dump(
+        out / "ready.json",
+        {"schema": 1, "frames": total, "rate": qc["rate"], "cues": len(rows)},
+    )
 
 
 if __name__ == "__main__":

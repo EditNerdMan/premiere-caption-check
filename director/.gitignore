@@ -15,3 +15,5 @@
 *.xml
 *.png
 *.jpg
+/defaults/
+!/panel/manifest.json

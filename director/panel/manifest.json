@@ -1,0 +1,32 @@
+{
+  "manifestVersion": 5,
+  "id": "com.editnerdman.director26",
+  "name": "Director Studio 26",
+  "version": "1.0.1",
+  "main": "index.html",
+  "host": {
+    "app": "premierepro",
+    "minVersion": "26.0.0",
+    "maxVersion": "26.99.99"
+  },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "director26",
+      "label": {
+        "default": "Director Studio 26"
+      },
+      "minimumSize": {
+        "width": 310,
+        "height": 410
+      },
+      "preferredFloatingSize": {
+        "width": 450,
+        "height": 810
+      }
+    }
+  ],
+  "requiredPermissions": {
+    "localFileSystem": "request"
+  }
+}

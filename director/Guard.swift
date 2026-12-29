@@ -20,7 +20,7 @@ reader.maximumSize = CGSize(width: 960, height: 960)
 reader.requestedTimeToleranceBefore = .zero
 reader.requestedTimeToleranceAfter = CMTime(seconds:0.05,preferredTimescale:600)
 var results = [Sample]()
-for t in stride(from:0.0,to:asset.duration.seconds,by:0.4) {
+for t in stride(from:0.0,to:asset.duration.seconds,by: args.count > 3 ? 1.0 : 0.4) {
     autoreleasepool {
         do {
             let image = try reader.copyCGImage(at: CMTime(seconds:t,preferredTimescale:600), actualTime:nil)
@@ -29,7 +29,7 @@ for t in stride(from:0.0,to:asset.duration.seconds,by:0.4) {
             text.recognitionLevel = .accurate
             text.recognitionLanguages = ["ko-KR","en-US"]
             text.usesLanguageCorrection = false
-            try VNImageRequestHandler(cgImage:image).perform([face,text])
+            try VNImageRequestHandler(cgImage:image).perform(args.count > 3 ? [face] : [face,text])
             results.append(Sample(t:t,faces:boxes(face.results ?? []),text:boxes(text.results ?? [])))
         } catch {
             fputs("Vision sample unavailable\n",stderr)

@@ -66,7 +66,7 @@ class Director(unittest.TestCase):
             "text": "=<script>표시",
         }
         s.review(self.root, [row], 30)
-        self.assertNotIn("<script>", (self.root / "index.html").read_text())
+        self.assertNotIn("=<script>표시", (self.root / "index.html").read_text())
         self.assertEqual(s.load_edit(self.root / "edit.csv")[0]["text"], row["text"])
 
     def test_wrap(self):
