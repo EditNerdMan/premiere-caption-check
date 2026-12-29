@@ -95,6 +95,24 @@ function host(pp,version){
     const path=await pp.ClipProjectItem.cast(added[0]).getMediaFilePath();
     need(path&&path.normalize('NFC')===file.nativePath.normalize('NFC'),'verify');
   }
-  return {bind,check,jump,markCopy,bring};
+  async function captionRanges(link){
+    const {s,captions,tb}=await check(link);
+    const intervals=[];
+    try{
+      for(let i=0;i<captions;i++){
+        const track=await s.getCaptionTrack(i);
+        const clips=await track.getTrackItems(pp.Constants.TrackItemType.CLIP,false);
+        need(clips&&Number.isInteger(clips.length),'unreadable');
+        for(const clip of Array.from(clips)){
+          const start=ticks(await clip.getStartTime())/tb,end=ticks(await clip.getEndTime())/tb;
+          need(end>start,'unreadable');
+          intervals.push({track:i,start,end});
+        }
+      }
+    }catch(e){throw Error('unreadable');}
+    await check(link);
+    return intervals;
+  }
+  return {bind,check,jump,markCopy,bring,captionRanges};
 }
 module.exports={host,target};

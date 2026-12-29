@@ -1,14 +1,21 @@
-# Caption Studio 26 · UXP preview 0.2.0
+# Caption Studio 26 · UXP preview 0.3.1
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.2.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.3.1.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
-Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Only user-selected files are requested. There is no network permission.
+Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
 
 1. Save a test project with a nonempty active sequence. **Connect** captures the project and sequence IDs, track counts, timeline duration, frame rate and return position. **Demo** has cues at 1.0 and 2.8 seconds. Select Next, then Go. At 25 fps the second cue lands on frame 70. Return restores the captured position.
 2. Open a UTF-8 SRT (12 characters/s check), Caption Review team or unresolved TXT, or Caption Translate QC full or requests TXT. Use the current web report format, not private work JSON. Review uses the revised start, falling back to the original on deletion. Translation checks use the group start. All times are elapsed from sequence start. Check sync before marking. A different sequence, duration or track count requires reconnecting. Same-length edits cannot be detected reliably.
 3. Mark individual entries Approved, Fix, Hold or Pending. Export a TSV of list position, start milliseconds and current decision before changing lists or closing. TSV is for handoff only. Use **Save review** to keep decisions.
 4. **Copy + markers**, then **Confirm**, creates one sequence copy and adds one-frame comment markers for 1–250 pending, fix or hold entries. The source remains active. Look in the project bin for the copy. Existing markers may also be inherited. The copy and marker actions are separate transactions. If verification fails, inspect the bin before trying again.
 5. **Import SRT** and **Confirm** bring a selected SRT into the project root. Duplicate root names are rejected. Place the imported item on the desired caption track yourself. No auto-save, caption replacement or source media changes. Cancel or select another action to disarm.
+
+### Selective SRT editing in 0.3.1
+
+1. Connect to a saved sequence. Load a UTF-8 SRT or use **Demo**. Choose **Suggest** for spacing cleanup and trimming overlapping ends to the next start. **Compare SRT** accepts an alternate file with the same cue count and starts. Review end times and text with Prev and Next. Pick individual edits. New proposals reset picks. Review JSON saves decisions only.
+2. **Save SRT** writes an input text backup and a numbered UTF-8 edit in a chosen folder. **Bin + marks** also imports the edit into the project bin and puts a marker per pick on a sequence copy. Confirm once. Select 1–250 edits. Overlaps, zero-frame cues and out-of-range edits block output. If existing captions overlap the output or cannot be read, use Save SRT. After a partial failure inspect the folder, bin and sequences before retrying.
+3. Open the copy and drag the edited SRT onto a new caption track using source timecode. Keep the edited file in place. Reconnect and press **Check CC** to compare the selected edit or a loaded SRT with the best matching single track. Counts are based on rounded start/end frame pairs. Extra cues are listed separately. Check text, styling and dialogue sync yourself. The panel never overwrites a caption track.
+4. macOS 26.0.2 field check on a local copy of a finished 29.97 fps program with online video and stereo audio. Two demo cues met at frame 84 after repair. Reopening matched both intervals with zero extras. The overlap guard stopped a second staging attempt.
 
 ### Broadcast review in 0.2
 
@@ -20,13 +27,20 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.2.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.3.1.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.3.1 자막 선택 수정
+
+1. 저장한 시퀀스에 연결해 UTF-8 SRT 또는 **예시**를 엽니다. **자동 제안**은 공백을 정리하고 겹치는 끝을 다음 시작에 맞춥니다. **수정본 비교**는 자막 수와 시작 시간이 같은 다른 SRT를 받습니다. 각 항목의 종료 시각과 문구를 보고 **선택**하세요. 새 제안을 만들면 선택은 초기화됩니다. 검토 JSON에는 수정 선택이 저장되지 않습니다.
+2. **SRT 저장**은 선택한 폴더에 입력 텍스트 백업과 수정본을 만듭니다. **빈 + 마커**는 수정본을 빈에 가져오고 복제 시퀀스에 선택 수만큼 마커를 추가합니다. 1~250건을 선택하고 실행하세요. 겹침, 0프레임 길이, 범위 초과는 먼저 해결하세요. 기존 캡션과 겹치거나 트랙을 읽지 못하면 SRT 저장만 사용하세요. 중간에 실패한 경우 폴더·빈·시퀀스를 먼저 확인하세요.
+3. 복제 시퀀스를 열고 수정 SRT를 새 캡션 트랙에 직접 끌어 놓아 소스 시간 코드를 적용합니다. 수정 파일은 이동하지 마세요. 다시 연결하고 **배치 대조**로 선택 결과 또는 불러온 SRT와 가장 잘 맞는 트랙 하나의 시작·종료 프레임을 비교합니다. 추가 항목 수는 별도로 표시됩니다. 문구·스타일·대사 싱크는 직접 확인하세요. 기존 캡션을 덮어쓰지 않습니다.
+4. macOS 26.0.2에서 영상·음성이 연결된 29.97fps 방송 완성본 복사본으로 확인했습니다. 시험 자막 2건의 경계가 84프레임에 맞았고 재열기 후 시간 일치 2건, 추가 0건이었습니다. 같은 구간 재반영은 차단됐습니다.
 
 ### v0.2 방송 검토
 

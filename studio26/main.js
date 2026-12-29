@@ -2,10 +2,13 @@
 const ux=require('uxp'),pp=require('premierepro');
 const version=String(ux.host.version);
 const api=require('./host.js').host(pp,version);
+const {prepare,preview,build,writePair,match}=require('./repair.js');
 const {target}=require('./host.js');
 const {pack,restore,scan}=require('./queue.js');
 const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
+let input='',plan=null;
+function loadText(text){rows=parse(text);input=text;plan=null;i=0;}
 let en=false,busy=false,link=null,rows=[],i=0,armed=null;
 const t=(ko,eng)=>en?eng:ko;
 const say=s=>{el('status').textContent=s;};
@@ -14,10 +17,13 @@ function render(){
   el('confirm').disabled=!armed;
   el('host').textContent='Premiere '+version+(link?' · '+link.s.name+'\nV '+link.video+' · A '+link.audio+' · CC '+link.captions+' · '+(254016000000/link.tb).toFixed(3)+' fps · +'+(link.zero/254016000000).toFixed(3)+' s':t(' · 연결을 누르세요',' · Connect first'));
   const r=rows[i];
-  el('item').textContent=r?(i+1)+' / '+rows.length+' · '+states[r.state][+en]+' · '+(r.ms/1000).toFixed(3)+' s\n'+r.label:
+  el('item').textContent=r?(i+1)+' / '+rows.length+' · '+states[r.state][+en]+' · '+(r.ms/1000).toFixed(3)+' s\n'+(plan?preview(plan,i):r.label):
     t('SRT 또는 웹 보고서 TXT를 여세요.','Open an SRT or web report TXT.');
-  for(const [id,label] of Object.entries({store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
-    el(id).textContent=en?label:({store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
+  const item=plan&&plan.items[i];
+  el('pick').disabled=!item||!item.changed;
+  el('pick').textContent=item&&item.selected?t('선택 해제','Unpick'):t('선택','Pick');
+  for(const [id,label] of Object.entries({auto:'Suggest',compare:'Compare SRT',exportPair:'Save SRT',match:'Check CC',stage:'Bin + marks',store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
+    el(id).textContent=en?label:({auto:'자동 제안',compare:'수정본 비교',exportPair:'SRT 저장',match:'배치 대조',stage:'빈 + 마커',store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
   }
 }
 function bind(id,fn){
@@ -35,6 +41,11 @@ function bind(id,fn){
       const code=String(e.message);
       if(['changed','project','sequence'].includes(code))link=null;
       const hint={
+        changes:t('수정안 1–250건 선택','Pick 1–250 changes'),
+        timing:t('겹침·길이·범위 확인','Check overlap, duration and range'),
+        pair:t('자막 수와 시작 시간이 같아야 합니다','Match cue count and starts'),
+        unreadable:t('캡션 확인 불가 · SRT 저장만 사용','Cannot read captions · use Save SRT'),
+        conflict:t('기존 캡션과 겹침 · SRT 저장만 사용','Caption overlap · use Save SRT'),
         mismatch:t('저장한 프로젝트·시퀀스·입력 파일을 확인하세요.','Check project, sequence and original input.'),
         version:t('26.x 전용','26.x only'),outside:t('시퀀스 범위 밖','Outside sequence'),
         duplicate:t('같은 이름이 이미 있습니다.','Name already in root bin.'),
@@ -47,12 +58,12 @@ function bind(id,fn){
   };
 }
 bind('connect',async()=>{link=null;link=await api.bind();say(t('연결됨 · 재생 위치 저장','Connected · position stored'));});
-bind('demo',()=>{rows=parse('1\n00:00:01,000 --> 00:00:03,000\nHello\n\n2\n00:00:02,800 --> 00:00:03,300\nWorld');i=0;});
+bind('demo',()=>{loadText('1\n00:00:01,000 --> 00:00:03,000\nHello\n\n2\n00:00:02,800 --> 00:00:03,300\nWorld');i=0;});
 bind('lang',()=>{en=!en;});
 bind('load',async()=>{
   const f=await fs.getFileForOpening({types:['srt','txt']});
   if(!f)return;
-  rows=parse(await f.read());i=0;
+  loadText(await f.read());
 });
 bind('scan',async()=>{
   await api.check(link);
@@ -112,8 +123,58 @@ bind('bring',async()=>{
   armed={file};
   say(t('프로젝트 루트에 추가 · ','Import to root bin · ')+file.name);
 });
+for(const id of ['auto','compare'])bind(id,async()=>{
+  let revision;
+  if(id==='compare'){
+    const f=await fs.getFileForOpening({types:['srt']});
+    if(!f)return;
+    revision=await f.read();
+  }
+  plan=prepare(input,revision);
+  i=Math.max(0,plan.items.findIndex(x=>x.changed));
+  say(t('제안 ','Proposed ')+plan.items.filter(x=>x.changed).length);
+});
+bind('pick',()=>{
+  if(!plan||!plan.items[i].changed)return;
+  const item=plan.items[i];
+  item.selected=!item.selected;
+  say(t('선택 ','Picked ')+plan.items.filter(x=>x.selected).length);
+});
+bind('match',async()=>{
+  const result=match(plan||prepare(input),link,await api.captionRanges(link));
+  if(result.first>=0)i=result.first;
+  say((result.track===null?t('캡션 없음','No captions'):'CC '+(result.track+1))+
+    t(' · 시간 일치 ',' · Timings ')+result.hits+'/'+rows.length+
+    t(' · 추가 ',' · Extra ')+result.extra);
+});
+async function preflight(stage){
+  await api.check(link);
+  if(!plan)throw Error('changes');
+  const out=build(plan,link,stage?await api.captionRanges(link):[]);
+  if(out.conflicts.length){i=out.conflicts[0];throw Error('conflict');}
+  return out;
+}
+for(const id of ['exportPair','stage'])bind(id,async()=>{
+  const stage=id==='stage',out=await preflight(stage);
+  const folder=await fs.getFolder();
+  if(!folder)return;
+  armed={folder,stage};
+  say(t('백업 + 수정본 ','Backup + edits ')+out.chosen.length+
+    (stage?t(' · 빈 가져오기 + 복제 마커',' · import + copy markers'):'')+' · '+folder.name);
+});
 bind('confirm',async action=>{
   if(!action)return;
+  if(action.folder){
+    const out=await preflight(action.stage);
+    const edited=await writePair(action.folder,plan,out,Date.now());
+    if(!action.stage)return say(t('백업·수정본 저장 완료','Backup and edits saved'));
+    await preflight(true);
+    await api.bring(link,edited);
+    await preflight(true);
+    const result=await api.markCopy(link,out.chosen);
+    say(t('빈 + 복제 마커 완료 · 캡션 배치는 수동 ','Imported + marked copy · place SRT manually ')+result.count);
+    return;
+  }
   if(action.file){await api.bring(link,action.file);say(t('가져오기 확인 · 빈','Verified · root bin'));}
   else{
     const result=await api.markCopy(link,action.list);
