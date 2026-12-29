@@ -80,3 +80,22 @@ for(const language of ['en','ko']) test(language+' staged reports match both CLI
   const result=run({before:after,intermediate:before,after:intermediate,language});
   assert.deepEqual(result.stages.map(x=>x.review),[0,1]);
 });
+test('timeline follows filtered numbering and keeps only timing metadata',()=>{
+  const run=worker(),request={language:'en',before:load('groups-original'),
+    intermediate:load('groups-gap'),after:load('groups-revision')};
+  const full=run({...request,timeline:true});
+  assert.equal(full.text,run(request).text);
+  assert.deepEqual(full.timeline.map(t=>t.stage),[0,0,1]);
+  assert.deepEqual(full.timeline[0].after.gaps,[['00:00:01,000','00:00:01,120',120]]);
+  assert.deepEqual(run({...request,timeline:true,view:'review'}).timeline,[full.timeline[0]]);
+  assert.doesNotMatch(JSON.stringify(full.timeline),/Open|Ready|gate/);
+  assert.equal(run({...request,timeline:true,view:'summary'}).timeline,undefined);
+  assert.equal(run(request).timeline,undefined);
+});
+test('timeline handles identical files and one-sided changes',()=>{
+  const run=worker(),before=load('groups-original'),after=before+'\n\n5\n00:00:06,000 --> 00:00:07,000\nExtra\n';
+  const send=(a,b)=>run({language:'ko',before:a,after:b,timeline:true}).timeline;
+  assert.deepEqual(send(before,before),[]);
+  assert.equal(send(before,after)[0].before,null);
+  assert.equal(send(after,before)[0].after,null);
+});

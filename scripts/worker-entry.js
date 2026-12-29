@@ -16,13 +16,20 @@ self.onmessage=event=>{
       if (view==='summary') delete result.changes;
       return result;
     });
-    if(staged) {
-      const text=report.renderStages(results,language,view==='review');
-      self.postMessage({ok:true,stages:results.map(r=>r.counts),text});
-    } else {
-      const text=report.renderReport(results[0],language,view==='review');
-      self.postMessage({ok:true,counts:results[0].counts,text});
+    const reply=staged
+      ? {ok:true,stages:results.map(r=>r.counts),text:report.renderStages(results,language,view==='review')}
+      : {ok:true,counts:results[0].counts,text:report.renderReport(results[0],language,view==='review')};
+    // One item per numbered report heading, after filtering. No dialogue or filenames.
+    if(event.data.timeline===true && view!=='summary') {
+      const span=time=>time ? {
+        start:time.start,end:time.end,
+        gaps:(time.gaps||[]).map(g=>[g.start,g.end,g.durationMs])
+      } : null;
+      reply.timeline=results.flatMap((r,stage)=>r.changes.map(row=>({
+        stage,type:row.type,before:span(row.beforeTime),after:span(row.afterTime)
+      })));
     }
+    self.postMessage(reply);
   } catch {
     self.postMessage({ok:false});
   }

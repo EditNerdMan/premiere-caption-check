@@ -25,6 +25,10 @@ On macOS with Premiere Pro 26.0.2, the preview installed alongside Caption Check
 
 ## Compare three versions · 세 버전 비교
 
+**Caption Timeline** · Select a bar to highlight its report entry. Each pair of tracks shows the two sides of an edit on the same SRT clock. The scale fits the displayed changes. A notch marks a reported internal gap. Click again to cycle overlapping entries, or use the report navigation below. Narrow changes have a minimum display width. Check exact times in the report. Summary mode and empty results hide the timeline.
+
+**자막 변경 타임라인** · 막대를 선택하면 보고서의 해당 항목이 강조됩니다. 단계마다 수정 전후를 같은 SRT 눈금에 맞추고 표시된 변경 구간에 맞춰 확대합니다. 막대 안의 틈은 보고서가 감지한 중간 공백입니다. 겹친 항목은 반복 클릭하거나 보고서 아래 이동 버튼으로 확인하세요. 짧은 막대는 선택할 수 있게 넓혀 표시하므로 정확한 시각은 보고서에서 확인하세요. 요약 모드와 변경 내역이 없는 경우에는 타임라인이 숨겨집니다.
+
 [Try three versions](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff) to see a 120 ms gap appear in the first edit and disappear in the second.
 
 Choose the original and the final revision in the two main file slots. Select **Intermediate SRT (optional)** in Caption Diff, then **Analyze selected files**. **Remove intermediate** keeps the other files for a direct comparison. The separate issue-count checker above always uses just the two main files.
@@ -265,6 +269,8 @@ With `--times`, an `outer_timing` review includes these fields and any internal 
 Run `node scripts/build-worker.cjs > caption-diff-worker.js` from the repository root with Node.js 24. This produces a standalone classic Web Worker script for local comparison. The builder includes the same matcher and report formatter as the CLI. It does not package a Premiere panel. See [usage and ownership](../NOTICE.md).
 
 Send a message with `before` and `after` as decoded UTF-8 SRT strings, `language` as `ko` or `en` and `view` as `all` (default), `review` or `summary`. Each input is limited to 2,000,000 UTF-8 bytes and 10,000 cues. Check file sizes and decode strictly before sending the strings.
+
+Send `timeline: true` in a detailed view to receive `timeline` in report order. Each item has a zero-based stage, type and nullable before/after spans containing SRT start, end and reported gaps as [start, end, durationMs].
 
 For three versions, add the SRT string `intermediate` and use `after` for the final version. Successful replies include `ok: true`, report `text` and a `stages` array of two count objects, in chronological order. Check each stage’s `review` separately.
 
