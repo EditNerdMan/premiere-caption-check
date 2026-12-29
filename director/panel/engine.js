@@ -32,7 +32,7 @@ const names=['picture.mp4','titles.mov','program.wav','effects.wav'];
 function check(ok,msg){if(!ok)throw Error(msg);}
 async function assemble(p,paths,meta,emit){
   check(!meta.flags||(Array.isArray(meta.flags)&&meta.flags.every(f=>Number.isInteger(f)&&f>=0&&f<meta.frames)),'Invalid review frames');
-  check(/^26\./.test(String(ux.host.version)),'Premiere Pro 2026 required');
+  check(/^27\./.test(String(ux.host.version)),'Premiere Pro 2027 required');
   check(p&&meta.schema===1&&Number.isInteger(meta.frames)&&meta.frames>0,'Project or package missing');
   const active=async()=>check((await pp.Project.getActiveProject()).path===p.path,'Project changed');
   await active();
@@ -161,6 +161,13 @@ async function placeGraphic(path){
    if(!/^(caption|source text|text|소스 텍스트|자막)$/i.test(param.displayName))continue;
    try{
     const old=(await param.getStartValue()).value;
+    if(old && typeof old.getText==='function' && typeof old.setText==='function'){
+      await old.setText(cue.text);
+      write(()=>param.createSetValueAction(param.createKeyframe(old),true));
+      const actual=(await param.getStartValue()).value;
+      updated=(await actual.getText())===cue.text;
+      continue;
+    }
     if(typeof old!=='string')continue;
     let value=cue.text;
     if(old.trim().startsWith('{')){
@@ -171,7 +178,7 @@ async function placeGraphic(path){
     write(()=>param.createSetValueAction(param.createKeyframe(value),true));
     const read=(await param.getStartValue()).value;
     updated=read===value;
-   }catch(_){/* Some 26.x text parameters are read-only. */}
+   }catch(_){/* Some host text parameters are read-only. */}
   }
  }
  return 'MOGRT '+start+'–'+end+(durationOK?' · duration verified · ':' · 길이 수정 필요 · ')+(updated?'text verified':'텍스트 직접 입력 필요');

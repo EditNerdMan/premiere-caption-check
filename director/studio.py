@@ -21,11 +21,14 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw
 
+import broadcast
+import designbank
 import direction
 import editorial
 import localfonts
 import personal
 import production
+import soundstage
 import title_runs
 
 HERE = Path(__file__).resolve().parent
@@ -332,6 +335,7 @@ def place(row, plate, W, H, p, samples, fps, exclude):
     p = production.style(personal.tune(p, row), int(row.get("design") or 1))
     if p.get("brief"):
         p = editorial.template(p, row, int(row.get("design") or 1))
+    p = designbank.apply(p, int(row.get("design") or 1))
     zones = (
         [(b, 0.035, 6) for s in targets for b in s["faces"]]
         + [(b, 0.012, 15) for s in targets for b in s.get("animals", [])]
@@ -678,6 +682,8 @@ def render(out, rows, p, rate, W, H, total, opts):
         tuned = production.style(personal.tune(p, row), design)
         if not opts.page:
             tuned = editorial.template(tuned, row, design)
+        if not opts.page:
+            tuned = designbank.apply(tuned, design)
         page = opts.page
         if not page and p.get("director") and tuned.get("pages"):
             page = 1 + (design - 1) % len(tuned["pages"])
@@ -852,6 +858,12 @@ def main():
     parser.add_argument("--fx", type=Path)
     parser.add_argument("--voice", type=Path)
     parser.add_argument("--relisten", action="store_true")
+    parser.add_argument("--music", type=Path)
+    parser.add_argument("--styles", type=Path)
+    parser.add_argument(
+        "--genre", choices=["documentary", "variety", "interview"], default="variety"
+    )
+    parser.add_argument("--roster", type=Path)
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
     parser.add_argument("--library", type=Path)
@@ -861,6 +873,8 @@ def main():
         "--draft-model", type=Path, default=os.getenv("DIRECTOR_DRAFT_MODEL")
     )
     opts = parser.parse_args()
+    if opts.music and not opts.voice:
+        parser.error("Music requires separate dialogue")
     if (opts.profile or opts.library) and opts.ref or (opts.library and opts.profile):
         parser.error("Use profile or reference/PDF separately")
     if not opts.target.is_file() or not (
@@ -870,7 +884,10 @@ def main():
     if not opts.edit and not (opts.model and opts.model.is_dir()):
         parser.error("Provide a local MLX Whisper model")
     os.umask(0o077)
+    import Doctor
+
     out = opts.output.resolve()
+    Doctor.media(opts.target, opts.voice, opts.music, opts.seconds, out, opts.start)
     out.mkdir(mode=0o700)
     if opts.library:
         p = direction.library(opts.library)
@@ -890,6 +907,10 @@ def main():
         p.update(layout=book["layout"], pages=book["pages"])
     if opts.pdf:
         p["brief"] = editorial.guide(opts.pdf)
+    if opts.styles and not opts.pdf:
+        p["bankStyle"] = read(opts.styles)
+    if opts.pdf:
+        p.pop("bankStyle", None)
     dump(out / "profile.json", p)
     if p.get("director") and not opts.voice:
         print("Personal profile: effects disabled without a separate speech stem.")
@@ -987,6 +1008,7 @@ def main():
         dump(out / "words.json", words)
         rows = timeline(words, float(rate), total)
         dump(out / "precision.json", production.refine(rows, words, float(rate), total))
+        dump(out / "corrections.json", broadcast.apply(rows, p.get("policy", {})))
     if opts.terms:
         book = read(opts.terms)
         if isinstance(book, dict) and book.get("version") == 3:
@@ -996,6 +1018,8 @@ def main():
     if not rows:
         raise ValueError("No speech cues")
     finish(out, rows, p, rate, total, opts)
+    if opts.music:
+        soundstage.prepare(out, opts.music, opts.start, total / float(rate))
     if not opts.edit and opts.relisten:
         import relisten
 
@@ -1079,8 +1103,32 @@ def finish(out, rows, p, rate, total, opts):
                 for i, r in enumerate(suggestions, 1)
             )
         )
+    roster = read(opts.roster) if getattr(opts, "roster", None) else []
+    if not roster and (out / "roster.json").exists():
+        roster = read(out / "roster.json")
+    if roster:
+        dump(out / "roster.json", roster)
+    labels = broadcast.turns(rows, pcm(out / "program.wav", 16000), float(rate), roster)
+    ideas = broadcast.propose(
+        rows, read(out / "vision.json"), labels, float(rate), p.get("policy", {})
+    )
+    dump(out / "direction.json", ideas)
+    dump(
+        out / "auditions.json", soundstage.candidates(rows, ideas, float(rate), opts.fx)
+    )
     dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)
+    import writer
+
+    writer.export(
+        out,
+        rows,
+        ideas,
+        read(out / "auditions.json"),
+        float(rate),
+        total,
+        getattr(opts, "genre", "variety"),
+    )
     verify(out, total, rows)
 
 
@@ -1109,7 +1157,7 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 4,
+            "director": 5,
             "graphics": [
                 {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
             ],

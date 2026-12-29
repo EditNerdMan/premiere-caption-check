@@ -17,7 +17,8 @@ struct Cue: Codable, Identifiable {
     var start,end,design:Int
     var seconds:Double
     var original,text,sound:String
-    var alternative:String?
+    var alternative,speaker,situation:String?
+    var proposal:Int?
     var flag:Bool
     var id:Int {start}
 }
@@ -34,7 +35,7 @@ func defaultFile(_ name:String)->String {
 }
 func runPython(_ args:[String]) throws -> Data {
     let p=Process()
-    p.executableURL=root.appendingPathComponent(".venv/bin/python")
+    p.executableURL=root.appendingPathComponent(args.first=="writer.py" ? "defaults/llm/bin/python":".venv/bin/python")
     p.currentDirectoryURL=root
     p.arguments=args
     var env=ProcessInfo.processInfo.environment
@@ -64,9 +65,13 @@ func child(_ dir:String,_ name:String)->String {
 struct Studio: View {
     @State var input=""
     @State var voice=""
+    @State var music=""
+    @State var roster=""
+    @State var genre="variety"
     @State var profile=defaultFile("profile.json")
     @State var book=defaultFile("terms.json")
     @State var pdf=""
+    @State var styles=defaultFile("styles.json")
     @State var fx=defaultFile("fx")
     @State var length="60"
     @State var package=""
@@ -106,17 +111,36 @@ struct Studio: View {
     func load(_ path:String){
         task(["desktop.py","load",path]){data in
             rows=try JSONDecoder().decode([Cue].self,from:data)
-            selected=rows.first?.id;query="";flagOnly=false;seconds=0
+            selected=nil;query="";flagOnly=false;seconds=0
             package=path
-            player=AVPlayer(url:URL(fileURLWithPath:child(path,"preview.mp4")))
-            status="원본 미리보기 · 수정 후 영상 반영은 새 렌더를 사용하세요."
+            player=AVPlayer(url:URL(fileURLWithPath:child(path,files.fileExists(atPath:child(path,"monitor.mp4")) ? "monitor.mp4":"preview.mp4")))
+            status="가편 검토 · 수정 후 새 렌더로 반영하세요."
         }
     }
+    func writeScript(){
+        let target=child(package,"writer-ai.txt")
+        if files.fileExists(atPath:target){NSWorkspace.shared.open(URL(fileURLWithPath:target));return}
+        let model=defaultFile("model")
+        guard !model.isEmpty,!defaultFile("llm/bin/python").isEmpty else{status="로컬 작가 모델 미설치 · 기본 대본은 결과 폴더에 있습니다.";return}
+        task(["writer.py",package,model]){_ in status="작가 초안 완성 · 원음과 대조하세요.";NSWorkspace.shared.open(URL(fileURLWithPath:target))}
+    }
+    func renderSound(){
+        guard let file=choose(),let dir=choose(true) else{return}
+        let out=child(dir,"Sound-"+UUID().uuidString.prefix(8))
+        task(["soundstage.py",package,fx,file,out]){_ in status="승인 효과음 출력 · "+out}
+    }
+    func train(){
+        guard let approved=choose(),let dir=choose(true) else{return}
+        let out=child(dir,"Profile-"+UUID().uuidString.prefix(8)+".json")
+        let source=child(package,"profile.json")
+        task(["feedback.py",source,child(package,"edit.csv"),approved,out]){_ in profile=out;status="새 프로필 저장 · "+out}
+    }
     func start(){
+        if !music.isEmpty && voice.isEmpty {status="배경음 믹싱에는 분리된 대사 WAV가 필요합니다.";return}
         guard let n=Double(length),n>0,n.isFinite,!input.isEmpty,let dir=choose(true) else{return}
         let out=child(dir,"Director-"+UUID().uuidString.prefix(8))
-        var args=["studio.py",input,out,"--seconds",length]
-        for (key,path) in [("--voice",voice),("--terms",book),("--pdf",pdf),("--fx",fx),("--profile",profile)] where !path.isEmpty {args += [key,path]}
+        var args=["studio.py",input,out,"--seconds",length,"--genre",genre]
+        for (key,path) in [("--styles",styles),("--voice",voice),("--music",music),("--roster",roster),("--terms",book),("--pdf",pdf),("--fx",fx),("--profile",profile)] where !path.isEmpty {args += [key,path]}
         if !allowFX || voice.isEmpty || fx.isEmpty {args.append("--mute")}
         if secondPass {args.append("--relisten")}
         task(args){_ in load(out)}
@@ -139,28 +163,36 @@ struct Studio: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  04").font(.title2.bold())
+                Text("DIRECTOR  /  05").font(.title2.bold())
                 Spacer()
                 Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
-                Button("Premiere 26 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director26.ccx")])}
+                Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
             }
             Divider()
             HStack(alignment:.top,spacing:20){
                 VStack(alignment:.leading,spacing:12){
                     Text("01   소스와 연출").font(.headline)
-                    picker("클린 영상",$input)
+                    Picker("장르",selection:$genre){Text("예능").tag("variety");Text("다큐").tag("documentary");Text("인터뷰").tag("interview")}
+                    picker("가편 영상",$input)
                     picker("대사 WAV",$voice)
+                    picker("배경음 WAV",$music)
+                    picker("화자 시간표",$roster)
                     picker("프로필",$profile)
                     picker("용어집",$book)
                     picker("디자인 PDF",$pdf)
+                    picker("학습 스타일",$styles)
                     picker("효과음",$fx,folder:true)
                     Toggle("저신뢰 구간 다시 받아쓰기",isOn:$secondPass)
                     Toggle("시험용 효과음 자동 배치",isOn:$allowFX)
                     HStack{Text("처리 길이");TextField("초",text:$length);Text("초")}
                     Text("별도 대사와 효과음 폴더 필요 · 타점 수동 검수 필수").font(.caption).foregroundStyle(.secondary)
+                    Button("승인한 CSV로 프로필 학습"){train()}.disabled(profile.isEmpty || package.isEmpty)
                     Button("새 작업 · 저장 위치 선택"){start()}.buttonStyle(.borderedProminent).disabled(input.isEmpty || (Double(length) ?? 0)<=0)
                     Divider()
-                    Text("02   검수 시간").font(.headline)
+                    Text("02   작가 · 음향감독").font(.headline)
+                    HStack{Button("AI 원고"){writeScript()};Button("결과 폴더"){NSWorkspace.shared.open(URL(fileURLWithPath:package))}}.disabled(package.isEmpty)
+                    Button("승인 큐시트로 효과음 출력"){renderSound()}.disabled(package.isEmpty || fx.isEmpty)
+                    Text("03   검수 시간").font(.headline)
                     HStack{Text(String(format:"%02d:%02d",seconds/60,seconds%60)).monospacedDigit();Button(recording ? "일시정지":"기록 시작"){recording.toggle()}.disabled(rows.isEmpty)}
                     Text("창 활성 시간만 기록 · 휴식 시 일시정지").font(.caption).foregroundStyle(.secondary)
                     Spacer()
@@ -169,11 +201,16 @@ struct Studio: View {
                     ReviewMovie(player:player).aspectRatio(16/9,contentMode:.fit).background(.black)
                     HStack{TextField("자막 검색",text:$query);Toggle("경고만",isOn:$flagOnly);Text("\(filtered.count) / \(rows.count)").monospacedDigit()}
                     List(filtered,selection:$selected){c in
-                        HStack{Text(String(format:"%02d:%02d",Int(c.seconds)/60,Int(c.seconds)%60)).monospacedDigit().foregroundStyle(c.flag ? Color.orange : Color.mint);Text(c.text).lineLimit(1)}
+                        HStack{Text(String(format:"%02d:%02d",Int(c.seconds)/60,Int(c.seconds)%60)).monospacedDigit().foregroundStyle(c.flag ? Color.orange : Color.mint);Text(c.speaker ?? "").foregroundStyle(.secondary);Text(c.text).lineLimit(1)}
                     }.onChange(of:selected){id in
                         if let cue=rows.first(where:{$0.id==id}){player.seek(to:CMTime(seconds:cue.seconds,preferredTimescale:30000),toleranceBefore:.zero,toleranceAfter:.zero)}
                     }
                     if let i=rows.firstIndex(where:{$0.id==selected}){
+                        HStack{
+                            Text(rows[i].speaker ?? "미확인")
+                            if let t=rows[i].situation,!t.isEmpty{Text("상황 제안 · "+t).foregroundStyle(.secondary)}
+                            if let d=rows[i].proposal{Button("디자인 추천 \(d) 적용"){rows[i].design=d}}
+                        }
                         if let alt=rows[i].alternative {Button("다시 듣기 후보 · "+alt){rows[i].text=alt}}
                         TextField("자막",text:$rows[i].text).font(.title3)
                         HStack{
@@ -189,7 +226,7 @@ struct Studio: View {
                 }
             }
             HStack{if busy {ProgressView().controlSize(.small)};Text(status).font(.callout).lineLimit(3).textSelection(.enabled)}
-        }.padding(22).frame(minWidth:820,minHeight:740).disabled(busy).tint(.mint).preferredColorScheme(.dark)
+        }.padding(22).frame(minWidth:860,minHeight:850).disabled(busy).tint(.mint).preferredColorScheme(.dark)
         .onReceive(Timer.publish(every:1,on:.main,in:.common).autoconnect()){_ in if recording && NSApp.isActive {seconds+=1}}
         .onAppear{if let path=ProcessInfo.processInfo.environment["DIRECTOR_PACKAGE"] {load(path)}}
     }
@@ -199,8 +236,8 @@ struct Studio: View {
         umask(0o077)
         let app=NSApplication.shared
         app.setActivationPolicy(.regular)
-        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:880,height:820),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Director Studio 4"
+        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:945),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.title="Director Studio 5"
         window.contentView=NSHostingView(rootView:Studio())
         let x=ProcessInfo.processInfo.environment["DIRECTOR_DISPLAY_X"].flatMap{Double($0)}
         if let screen=NSScreen.screens.first(where:{s in x.map{abs(s.frame.minX-$0)<1} ?? s.frame.contains(NSEvent.mouseLocation)}) {

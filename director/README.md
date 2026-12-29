@@ -1,5 +1,7 @@
 # EditNerdMan AI Broadcast Director · Reference Analyzer 0.1
 
+[Director Studio 5 · Script and mix review / 가편본 제작 검토](DIRECTOR5.md)
+
 [Director Studio 4 · macOS desktop preview](DIRECTOR4.md)
 
 [Director 3 · Editorial tools / 방송 편집 도구](DIRECTOR3.md)

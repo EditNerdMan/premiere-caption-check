@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 
+import broadcast
 from intent import feedback
 from studio import load_edit, read
 
@@ -19,8 +20,9 @@ def update(src, before, approved, out):
     if key in seen:
         raise ValueError("Already applied")
     changes = feedback(a, b)
-    if not changes:
-        raise ValueError("No style or sound changes")
+    if not changes and a == b:
+        raise ValueError("No changes")
+    broadcast.learn(a, b, p.setdefault("policy", {}))
     for k, values in changes.items():
         table = p.setdefault("feedback", {}).setdefault(k, {})
         for value, n in values.items():

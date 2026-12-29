@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import production
+import soundstage
 import studio as s
 
 
@@ -77,6 +78,8 @@ def revise(src, changes, out, fx=None, render=False):
             "intent.json",
             "cuts.json",
             "words.json",
+            "roster.json",
+            "music.wav",
         ):
             if (src / name).is_file():
                 shutil.copy2(src / name, dest / name)
@@ -112,6 +115,9 @@ def revise(src, changes, out, fx=None, render=False):
             ),
         )
 
+        if (dest / "music.wav").exists():
+            soundstage.prepare(dest, None, 0, 0)
+
 
 def editor(folder):
     meta = s.read(folder / "ready.json")
@@ -122,9 +128,17 @@ def editor(folder):
         if (folder / "alternatives.json").exists()
         else {}
     )
+    suggestions = (
+        {i["frame"]: i for i in s.read(folder / "direction.json")}
+        if (folder / "direction.json").exists()
+        else {}
+    )
     flags = set(meta["flags"])
     for c, r in zip(meta["graphics"], data):
         c.update(
+            speaker=suggestions.get(c["start"], {}).get("speaker"),
+            situation=suggestions.get(c["start"], {}).get("situation"),
+            proposal=suggestions.get(c["start"], {}).get("style"),
             alternative=alt.get(c["start"]),
             original=c["text"],
             design=int(r["design"]),
