@@ -1,0 +1,808 @@
+"""Local broadcast rough cut. All times are relative to the new sequence."""
+
+import argparse
+import csv
+import functools
+import html
+import json
+import math
+import operator
+import os
+import re
+import subprocess
+import tempfile
+import wave
+import xml.etree.ElementTree as ET
+from collections import Counter
+from fractions import Fraction
+from pathlib import Path
+
+import av
+import imageio_ffmpeg
+import numpy as np
+from PIL import Image, ImageColor, ImageDraw, ImageFont
+
+HERE = Path(__file__).resolve().parent
+FF = imageio_ffmpeg.get_ffmpeg_exe()
+SR = 48000
+
+
+def run(*args):
+    subprocess.run(list(map(str, args)), check=True)
+
+
+def ff(*args):
+    run(FF, "-nostdin", "-loglevel", "error", "-xerror", *args)
+
+
+def dump(p, data):
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def read(p):
+    return json.loads(p.read_text())
+
+
+def pcm(path, rate=SR, limit=None):
+    args = [FF, "-nostdin", "-loglevel", "error", "-xerror", "-i", str(path)]
+    if limit:
+        args += ["-t", str(limit)]
+    return np.frombuffer(
+        subprocess.check_output(
+            args + ["-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]
+        ),
+        np.float32,
+    )
+
+
+def transcribe(path, model):
+    import mlx_whisper
+
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    data = mlx_whisper.transcribe(
+        pcm(path, 16000),
+        path_or_hf_repo=str(model),
+        language="ko",
+        word_timestamps=True,
+        condition_on_previous_text=False,
+        verbose=None,
+    )
+    words = []
+    for s in data["segments"]:
+        for w in s["words"]:
+            words.append((w["start"], w["end"], w["word"], w.get("probability", 0)))
+    return words
+
+
+def lines(words):
+    a = b = low = 0
+    part = ""
+    for start, end, word, prob in words:
+        if not word.strip():
+            continue
+        if (
+            part
+            and not (
+                part.endswith("지") and word.strip().startswith(("않", "못", "말"))
+            )
+            and (
+                start - b > 0.52
+                or end - a > 4.2
+                or len(part + word) > 29
+                or (len(part) > 3 and re.search(r"[.?!…]$", part))
+            )
+        ):
+            yield a, b, part, low
+            part = ""
+        if not part:
+            a = start
+            low = 1
+        b = end
+        part = (part + word).strip()
+        low = min(low, prob)
+    if part:
+        yield a, b, part, low
+
+
+def classify(text):
+    if re.search(r"[?？]|(?:나요|까요|니|는가|습니까)[.!… ]*$", text):
+        return "question"
+    if re.search(
+        r"!|보시죠|진짜|정말|대박|처음|결국|절대|가장|중요|딱 |무조건|바로 |[0-9]+(?:만|억|명|원)",
+        text,
+    ):
+        return "focus"
+    return "talk"
+
+
+def timeline(words, fps, total):
+    rows = []
+    for a, b, text, prob in lines(words):
+        start = max(0, round(a * fps))
+        if start >= total:
+            continue
+        if rows and start <= rows[-1]["start"]:
+            rows[-1]["text"] += " " + text
+            rows[-1]["end"] = min(total, max(rows[-1]["end"], round(b * fps)))
+            rows[-1]["check"] = "timing"
+            continue
+        if rows:
+            rows[-1]["end"] = min(rows[-1]["end"], start)
+        end = min(total, max(start + round(0.85 * fps), round((b + 0.11) * fps)))
+        rows.append(
+            {
+                "start": start,
+                "end": end,
+                "text": text,
+                "kind": classify(text),
+                "check": "ASR" if prob < 0.48 else "",
+            }
+        )
+    return rows
+
+
+def palette(pixels):
+    colors = Counter()
+    for rgb in pixels:
+        if max(rgb) - min(rgb) > 48 and max(rgb) > 140:
+            colors[tuple(min(255, (c // 24) * 24 + 12) for c in rgb)] += 1
+    return ["#{:02x}{:02x}{:02x}".format(*rgb) for rgb, _ in colors.most_common(5)]
+
+
+def profile(data, pdf=None):
+    cues = [c for c in data["cues"] if c["confidence"] >= 0.5]
+    hits = [h for h in data["hits"] if h.get("cue") is not None]
+    colors = palette(ImageColor.getrgb(c["ink"]) for c in cues)
+    pages = []
+    if pdf:
+        import pypdfium2 as pdfium
+
+        doc = pdfium.PdfDocument(str(pdf))
+        for i in range(min(len(doc), 24)):
+            page = doc[i]
+            im = page.render(scale=640 / max(page.get_size())).to_pil().convert("RGB")
+            pages.append(palette(im.get_flattened_data()))
+            page.close()
+        doc.close()
+
+    def median(items, fallback):
+        return float(np.median(items)) if items else fallback
+
+    return {
+        "version": 1,
+        "colors": colors,
+        "pages": pages,
+        "heights": {
+            k: round(median([c["h"] for c in cues if c["style"] == k], 0.05), 4)
+            for k in ("lower", "display")
+        },
+        "y": median([c["y"] + c["h"] / 2 for c in cues if c["style"] == "lower"], 0.81),
+        "band": Counter(h["band"] for h in hits).most_common(1)[0][0]
+        if hits
+        else "mid",
+        "gap": max(4, min(12, (data["end"] - data["start"]) / max(1, len(hits)))),
+        "matched": len(hits),
+    }
+
+
+def accent(p, page):
+    if page and not 1 <= page <= len(p["pages"]):
+        raise ValueError("PDF page unavailable")
+    colors = (
+        p["pages"][page - 1]
+        if page
+        else functools.reduce(operator.iadd, p["pages"], [])
+    ) + p["colors"]
+    rgb = ImageColor.getrgb(colors[0] if colors else "#58efc6")
+    return tuple(round(v + (255 - v) * 0.34) for v in rgb)
+
+
+def wrap(text, font, limit):
+    seq = text.split()
+    if font.getlength(text) <= limit:
+        return text
+    options = [" ".join(seq[:i]) + "\n" + " ".join(seq[i:]) for i in range(1, len(seq))]
+    if not options:
+        return text
+    return min(options, key=lambda v: max(map(font.getlength, v.splitlines())))
+
+
+def paint(row, p, design, color, W, H, factor=1):
+    bold = row["kind"] != "talk"
+    scale = min(H, W * 0.78) * factor
+    size = round(
+        scale
+        * np.clip(
+            p["heights"]["display" if bold else "lower"] * 1.12,
+            0.064 if bold else 0.051,
+            0.083 if bold else 0.061,
+        )
+    )
+    while size >= 12:
+        font = ImageFont.truetype(
+            "/System/Library/Fonts/AppleSDGothicNeo.ttc", size, index=6 if bold else 4
+        )
+        txt = wrap(row["text"], font, W * (0.32 if factor == 0.81 else 0.74))
+        gap = int(size * 0.16)
+        x, y, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).multiline_textbbox(
+            (0, 0), txt, font=font, spacing=gap, align="center"
+        )
+        if r - x <= W * 0.75 and b - y < H * 0.25:
+            break
+        size -= 1
+    else:
+        raise ValueError("Shorten long caption")
+    pad = round(size * 0.52)
+    w, h = r - x + pad * 2, b - y + round(pad * 1.38)
+    plate = Image.new("RGBA", (math.ceil(w), math.ceil(h)))
+    pen = ImageDraw.Draw(plate)
+    dark = (10, 17, 30)
+    if design == 1:
+        pen.rounded_rectangle((0, 0, w - 1, h - 1), int(0.23 * size), fill=(*dark, 224))
+        pen.rounded_rectangle(
+            (pad // 3, h * 0.25, pad // 3 + size * 0.07, h * 0.75), 2, fill=color
+        )
+    elif design == 2:
+        pen.rounded_rectangle(
+            (0, 0, w - 1, h - 1),
+            int(0.42 * size),
+            fill=color if bold else (248, 246, 236, 244),
+        )
+    else:
+        pen.rounded_rectangle((0, h - size * 0.09, w - 1, h - 1), 2, fill=color)
+    pen.multiline_text(
+        (pad - x, (h - b + y) // 2 - y),
+        txt,
+        font=font,
+        spacing=gap,
+        align="center",
+        fill=dark if design == 2 else color if bold and design == 1 else "white",
+        stroke_width=round(size * 0.075) if design == 3 else 0,
+        stroke_fill=dark,
+    )
+    return plate
+
+
+def place(row, plate, W, H, p, samples, fps, exclude):
+    w, h = plate.width / W, plate.height / H
+    targets = [
+        s
+        for s in samples
+        if row["start"] / fps - 0.4 <= s["t"] < row["end"] / fps + 0.11
+    ]
+    zones = (
+        [(b, 0.035, 6) for s in targets for b in s["faces"]]
+        + [(b, 0.033, 2) for s in targets for b in s["text"]]
+        + [(b, 0, 10000) for b in exclude]
+    )
+
+    def score(x, y):
+        cost = 0
+        for (l, t, a, b), margin, weight in zones:
+            dx = max(0, min(x + w, l + a + margin) - max(x, l - margin))
+            dy = max(0, min(y + h, t + b + margin) - max(y, t - margin))
+            cost += weight * dx * dy / min(w * h, max(0.001, a * b))
+        return cost
+
+    options = []
+    for cy in [
+        p["y"],
+        0.84,
+        0.71,
+        0.22,
+        0.14,
+        0.60,
+        0.35,
+        0.48,
+        0.66,
+        0.69,
+        0.74,
+        0.27,
+        0.18,
+        0.57,
+        0.53,
+        0.41,
+        0.32,
+    ]:
+        for cx in [0.5, 0.29, 0.71, 0.07, 0.93, 0.38, 0.62]:
+            x = min(0.93 - w, max(0.07, cx - w / 2))
+            y = min(0.91 - h, max(0.09, cy - h / 2))
+            options.append(
+                (score(x, y), abs(y + h / 2 - p["y"]) + abs(cx - 0.5) * 0.65, x, y)
+            )
+    cost, _, x, y = min(options)
+    flags = []
+    if cost > 0:
+        flags.append("collision")
+    if not targets or len(targets) < (row["end"] - row["start"]) / fps / 0.4 - 1:
+        flags.append("vision")
+    return (round(x * W), round(y * H)), flags
+
+
+def db(signal):
+    return 20 * math.log10(max(1e-7, float(np.max(np.abs(signal), initial=0))))
+
+
+def effect(band, folder):
+    if folder and (folder / (band + ".wav")).is_file():
+        x = pcm(folder / (band + ".wav"), limit=0.55).copy()
+        if db(x) < -70:
+            raise ValueError("Empty effect")
+        n = min(len(x), 1200)
+        x[-n:] *= np.linspace(1, 0, n)
+        return x
+    t = np.arange(int(SR * 0.24)) / SR
+    noise = np.random.default_rng(73).normal(size=t.size)
+    smooth = np.convolve(noise, np.ones(25) / 25, mode="same")
+    pulse = {
+        "high": noise - smooth,
+        "mid": smooth,
+        "low": np.convolve(smooth, np.ones(120) / 120, mode="same"),
+    }[band]
+    return pulse * (1 - np.exp(-t * 600)) * np.exp(-t * 26)
+
+
+def sounds(rows, fps, source, p, folder, out, mute):
+    base = pcm(source)
+    track = np.zeros_like(base)
+    last = -100
+    for row in rows:
+        sec = row["start"] / fps
+        band = row.get("sound", "auto")
+        if (
+            mute
+            or band == "off"
+            or (band == "auto" and (row["kind"] == "talk" or sec - last < p["gap"]))
+        ):
+            row["sound"] = "off"
+            continue
+        if band == "auto":
+            band = "high" if row["kind"] == "question" else p["band"]
+        if band not in ("low", "mid", "high"):
+            raise ValueError("Unknown sound")
+        j = round(sec * SR)
+        signal = effect(band, folder)[: len(base) - j]
+        if j >= len(base) or not len(signal):
+            raise ValueError("Audio shorter than caption")
+        local = base[max(0, j - SR // 6) : j + SR // 2]
+        rms = 10 * math.log10(max(1e-9, float(np.mean(local**2))))
+        peak = min(-18, max(-35, rms - 3))
+        track[j : j + len(signal)] += signal * 10 ** ((peak - db(signal)) / 20)
+        last = sec
+        row.update(sound=band, peak=round(peak, 1))
+    if db(track) > -18:
+        track *= 10 ** ((-18 - db(track)) / 20)
+    with wave.open(str(out), "wb") as f:
+        f.setparams((1, 2, SR, 0, "NONE", ""))
+        f.writeframes((track * 32767).astype("<i2").tobytes())
+    return db(track)
+
+
+def xmlfile(out, rows, rate, W, H, total):
+    def sub(parent, key, value=None, **attrs):
+        item = ET.SubElement(parent, key, attrs)
+        if value is not None:
+            item.text = str(value)
+        return item
+
+    def timing(parent):
+        node = sub(parent, "rate")
+        sub(node, "timebase", round(rate))
+        sub(node, "ntsc", "TRUE" if rate.denominator == 1001 else "FALSE")
+
+    def videoformat(parent):
+        sc = sub(parent, "samplecharacteristics")
+        timing(sc)
+        for k, v in [
+            ("width", W),
+            ("height", H),
+            ("pixelaspectratio", "square"),
+            ("fielddominance", "none"),
+        ]:
+            sub(sc, k, v)
+
+    doc = ET.Element("xmeml", version="5")
+    seq = sub(doc, "sequence", id="director")
+    sub(seq, "name", "Director review")
+    sub(seq, "duration", total)
+    timing(seq)
+    media = sub(seq, "media")
+    vid = sub(media, "video")
+    videoformat(sub(vid, "format"))
+    audio = sub(media, "audio")
+
+    def clip(track, path, num, start, end, kind, still=False, channel=1):
+        c = sub(track, "clipitem", id=f"clip-{num}")
+        sub(c, "name", path.name)
+        sub(c, "duration", end - start)
+        timing(c)
+        for k, v in [("start", start), ("end", end), ("in", 0), ("out", end - start)]:
+            sub(c, k, v)
+        if still:
+            sub(c, "stillframe", "TRUE")
+            sub(c, "alphatype", "straight")
+        file = sub(c, "file", id=f"asset-{num}")
+        sub(file, "name", path.name)
+        sub(
+            file,
+            "pathurl",
+            path.resolve().as_uri().replace("file:///", "file://localhost/", 1),
+        )
+        timing(file)
+        sub(file, "duration", end - start)
+        m = sub(sub(file, "media"), kind)
+        if kind == "video":
+            videoformat(m)
+            if still:
+                sub(m, "stillframe", "TRUE")
+        else:
+            sc = sub(m, "samplecharacteristics")
+            sub(sc, "depth", 16)
+            sub(sc, "samplerate", SR)
+            sub(m, "channelcount", 2 if path.name == "program.wav" else 1)
+        st = sub(c, "sourcetrack")
+        sub(st, "mediatype", kind)
+        sub(st, "trackindex", channel)
+
+    clip(sub(vid, "track"), out / "picture.mp4", 0, 0, total, "video")
+    cards = sub(vid, "track")
+    for i, row in enumerate(rows, 1):
+        clip(
+            cards, out / f"cards/{i:04}.png", i, row["start"], row["end"], "video", True
+        )
+    for i, name in enumerate(["program.wav", "program.wav", "effects.wav"]):
+        clip(
+            sub(audio, "track"),
+            out / name,
+            "a" + str(i),
+            0,
+            total,
+            "audio",
+            channel=2 if i == 1 else 1,
+        )
+    ET.indent(doc)
+    ET.ElementTree(doc).write(
+        out / "Director.xml", encoding="utf-8", xml_declaration=True
+    )
+
+
+def clock(frame, fps):
+    m = round(frame * 1000 / fps)
+    return f"{m // 3600000:02}:{m // 60000 % 60:02}:{m // 1000 % 60:02},{m % 1000:03}"
+
+
+def review(out, rows, fps):
+    srt = ""
+    buttons = ""
+    fields = [
+        "start",
+        "end",
+        "text",
+        "kind",
+        "design",
+        "sound",
+        "peak",
+        "check",
+        "x",
+        "y",
+    ]
+    with (out / "edit.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for i, row in enumerate(rows, 1):
+            a = clock(row["start"], fps)
+            text = row["text"]
+            writer.writerow(
+                {
+                    **row,
+                    "text": (
+                        "'" + text
+                        if text.startswith(("=", "+", "-", "@", "'"))
+                        else text
+                    ),
+                }
+            )
+            srt += f"{i}\n{a} --> {clock(row['end'], fps)}\n{text}\n\n"
+            buttons += f"""<button onclick="v.currentTime={row["start"] / fps};v.play()"><small>{a} · {row["kind"]} · {row["sound"]}</small><br>{html.escape(text)} <b>{html.escape(row["check"])}</b></button>"""
+    (out / "captions.srt").write_text(srt)
+    (out / "index.html").write_text(
+        """<!doctype html><meta charset=utf-8><title>Director / Review</title>
+<style>body{margin:4%;background:#0d131c;color:white;font:16px system-ui}main{display:grid;grid-template-columns:3fr 2fr;gap:24px}video,img{width:100%}aside{overflow:auto;max-height:78vh}button{display:block;padding:14px;text-align:left;width:100%;border:none;border-bottom:1px solid #384153;color:white;background:#161f2b;font:inherit;cursor:pointer}button:hover{background:#283c4d}small{color:#8ae6d3}b{color:#ffb969;font-size:12px}@media(max-width:750px){main{display:block}}</style>
+<h2>EditNerdMan　/　방송 자막 가편집</h2><main><section><video id="v" controls src="preview.mp4"></video><p>시안 1 · 2 · 3　/　edit.csv 수정 후 다시 렌더</p><img src="styles.jpg"></section><aside>"""
+        + buttons
+        + "</aside></main>"
+    )
+
+
+def render(out, rows, p, rate, W, H, total, opts):
+    fps = float(rate)
+    samples = read(out / "vision.json")
+    if not samples:
+        raise ValueError("No Vision samples")
+    color = accent(p, opts.page)
+    (out / "cards").mkdir()
+    last = 0
+    for i, row in enumerate(rows, 1):
+        a, b = row["start"], row["end"]
+        if (
+            not last <= a < b <= total
+            or not row["text"].strip()
+            or row["kind"] not in ("talk", "focus", "question")
+        ):
+            raise ValueError(f"Invalid cue {i}")
+        last = b
+        design = int(
+            row.get("design")
+            or opts.design
+            or {"talk": 1, "question": 2, "focus": 3}[row["kind"]]
+        )
+        if design not in (1, 2, 3):
+            raise ValueError("Invalid design")
+        plate = paint(row, p, design, color, W, H)
+        pos, flags = place(row, plate, W, H, p, samples, fps, opts.exclude)
+        if "collision" in flags:
+            for factor in [0.9, 0.8, 0.81]:
+                small = paint(row, p, design, color, W, H, factor)
+                newpos, newflags = place(
+                    row, small, W, H, p, samples, fps, opts.exclude
+                )
+                if "collision" not in newflags:
+                    plate, pos, flags = small, newpos, newflags
+                    break
+        if len(row["text"]) * fps / (b - a) > 12 or b - a < fps * 0.7:
+            flags.append("speed")
+        row.update(
+            design=design,
+            x=pos[0],
+            y=pos[1],
+            check=" ".join(filter(None, [row.get("check", "")] + flags)),
+        )
+        img = Image.new("RGBA", (W, H))
+        img.alpha_composite(plate, pos)
+        img.save(out / f"cards/{i:04}.png", compress_level=2)
+    sample = next((r for r in rows if r["kind"] != "talk"), rows[0])
+    with av.open(str(out / "picture.mp4")) as video:
+        v = video.streams.video[0]
+        sec = sample["start"] / fps
+        video.seek(int(sec / v.time_base), stream=v)
+        frame = next(f.to_image() for f in video.decode(v) if f.time >= sec - 0.02)
+    strip = Image.new("RGB", (1440, round(480 * H / W)))
+    for n in [1, 2, 3]:
+        card = paint(sample, p, n, color, W, H)
+        canvas = frame.copy()
+        canvas.paste(
+            card, place(sample, card, W, H, p, samples, fps, opts.exclude)[0], card
+        )
+        strip.paste(canvas.resize((480, strip.height)), ((n - 1) * 480, 0))
+    strip.save(out / "styles.jpg", quality=94)
+    peak = sounds(
+        rows, fps, out / "program.wav", p, opts.fx, out / "effects.wav", opts.mute
+    )
+    xmlfile(out, rows, rate, W, H, total)
+    review(out, rows, fps)
+    with tempfile.TemporaryDirectory(dir=out) as td:
+        folder = Path(td)
+        blank = folder / "blank.png"
+        Image.new("RGBA", (W, H)).save(blank)
+        with (folder / "list.txt").open("w") as f:
+
+            def add(path, count):
+                if count:
+                    print(
+                        "file '" + path + "'",
+                        "option framerate " + str(rate),
+                        f"duration {count / fps:.9f}",
+                        sep="\n",
+                        file=f,
+                    )
+
+            end = 0
+            for i, row in enumerate(rows, 1):
+                add("blank.png", row["start"] - end)
+                add(f"../cards/{i:04}.png", row["end"] - row["start"])
+                end = row["end"]
+            add("blank.png", total - end)
+            add("blank.png", 1)
+        ff(
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            folder / "list.txt",
+            "-vf",
+            f"fps={rate}",
+            "-frames:v",
+            total,
+            "-c:v",
+            "qtrle",
+            "-pix_fmt",
+            "argb",
+            out / "titles.mov",
+        )
+        with av.open(str(out / "titles.mov")) as alpha:
+            if alpha.streams.video[0].frames != total:
+                raise ValueError("Alpha duration mismatch")
+        ff(
+            "-i",
+            out / "picture.mp4",
+            "-i",
+            out / "titles.mov",
+            "-i",
+            out / "program.wav",
+            "-i",
+            out / "effects.wav",
+            "-filter_complex",
+            "[0:v][1:v]overlay=shortest=1,scale=1280:-2[v];[2:a][3:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.85:level=0:latency=1[a]",
+            "-map",
+            "[v]",
+            "-map",
+            "[a]",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "18",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "256k",
+            out / "preview.mp4",
+        )
+    with av.open(str(out / "preview.mp4")) as video:
+        frames = video.streams.video[0].frames
+        if frames != total:
+            raise ValueError(f"Preview duration mismatch {frames}/{total}")
+    report = {
+        "frames": total,
+        "rate": str(rate),
+        "cues": len(rows),
+        "vision": len(samples),
+        "faces": sum(len(s["faces"]) for s in samples),
+        "text": sum(len(s["text"]) for s in samples),
+        "flags": sum(bool(r["check"]) for r in rows),
+        "sounds": sum(r["sound"] != "off" for r in rows),
+        "fxPeak": round(peak, 2),
+    }
+    dump(out / "qc.json", report)
+    print(report)
+
+
+def load_edit(path):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return [
+            {
+                "start": int(r["start"]),
+                "end": int(r["end"]),
+                "text": r["text"].removeprefix("'").strip(),
+                "kind": r["kind"],
+                "design": r["design"],
+                "sound": r["sound"],
+            }
+            for r in csv.DictReader(f)
+        ]
+
+
+def correct(rows, terms):
+    if not isinstance(terms, dict) or not all(
+        isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
+        for k, v in terms.items()
+    ):
+        raise ValueError("Check term dictionary")
+    if not terms:
+        return
+    pattern = re.compile("|".join(map(re.escape, sorted(terms, key=len, reverse=True))))
+    for row in rows:
+        text = pattern.sub(lambda match: terms[match[0]], row["text"])
+        if text != row["text"]:
+            row["text"] = text
+            row["check"] = (row.get("check", "") + " terms").strip()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("target", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--ref", help="analysis.json, direct URL or local video")
+    parser.add_argument("--profile", type=Path)
+    parser.add_argument("--pdf", type=Path)
+    parser.add_argument("--page", type=int, default=0)
+    parser.add_argument("--start", type=float, default=0)
+    parser.add_argument("--seconds", type=float, default=60)
+    parser.add_argument("--design", type=int, choices=[1, 2, 3])
+    parser.add_argument("--exclude", type=float, nargs=4, action="append", default=[])
+    parser.add_argument("--model", type=Path, default=os.getenv("MODEL"))
+    parser.add_argument("--edit", type=Path)
+    parser.add_argument("--fx", type=Path)
+    parser.add_argument("--mute", action="store_true")
+    parser.add_argument("--terms", type=Path)
+    opts = parser.parse_args()
+    if opts.profile and (opts.ref or opts.pdf):
+        parser.error("Use profile or reference/PDF separately")
+    if not opts.target.is_file() or not (
+        0 < opts.seconds <= 600 and 0 <= opts.start < 86400
+    ):
+        parser.error("Check target or range (1–600 seconds)")
+    if not opts.edit and not (opts.model and opts.model.is_dir()):
+        parser.error("Provide a local MLX Whisper model")
+    os.umask(0o077)
+    out = opts.output.resolve()
+    out.mkdir(mode=0o700)
+    if opts.profile:
+        p = read(opts.profile)
+    else:
+        if opts.ref and opts.ref.endswith(".json"):
+            data = read(Path(opts.ref))
+        elif opts.ref:
+            run(HERE / "director", opts.ref, out / "reference", 0, 120, 0.5)
+            data = read(out / "reference/analysis.json")
+        else:
+            data = {"cues": [], "hits": [], "start": 0, "end": 6}
+        p = profile(data, opts.pdf)
+    dump(out / "profile.json", p)
+    src = opts.target.resolve()
+    with av.open(str(src)) as movie:
+        native = float(movie.streams.video[0].average_rate)
+        if not movie.streams.audio:
+            raise ValueError("Program audio required")
+    rate = min(
+        map(
+            Fraction,
+            ["24", "24000/1001", "25", "30", "30000/1001", "50", "60", "60000/1001"],
+        ),
+        key=lambda r: abs(float(r) - native),
+    )
+    ff(
+        "-ss",
+        opts.start,
+        "-t",
+        opts.seconds,
+        "-i",
+        src,
+        "-map",
+        "0:v:0",
+        "-vf",
+        f"fps={rate},scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,pad=1920:1080:(ow-iw)/2:(oh-ih)/2",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        15,
+        out / "picture.mp4",
+        "-map",
+        "0:a:0",
+        "-ac",
+        2,
+        "-ar",
+        SR,
+        "-c:a",
+        "pcm_s16le",
+        out / "program.wav",
+    )
+    with av.open(str(out / "picture.mp4")) as movie:
+        total = movie.streams.video[0].frames
+    with wave.open(str(out / "program.wav")) as f:
+        if abs(f.getnframes() / SR - total / float(rate)) > 0.10:
+            raise ValueError("Check A/V duration")
+    run(HERE / "guard-video", out / "picture.mp4", out / "vision.json")
+    if opts.edit:
+        rows = load_edit(opts.edit)
+    else:
+        words = transcribe(out / "program.wav", opts.model)
+        dump(out / "words.json", words)
+        rows = timeline(words, float(rate), total)
+    if opts.terms:
+        correct(rows, read(opts.terms))
+    if not rows:
+        raise ValueError("No speech cues")
+    render(out, rows, p, rate, 1920, 1080, total, opts)
+
+
+if __name__ == "__main__":
+    main()

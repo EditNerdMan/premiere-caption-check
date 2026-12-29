@@ -5,3 +5,13 @@
 *.wav
 *.json
 *.csv
+/guard-video
+/cache/
+/.venv/
+/.model
+/Director-*/
+*.pdf
+*.srt
+*.xml
+*.png
+*.jpg
