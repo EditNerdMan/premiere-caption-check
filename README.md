@@ -1,5 +1,7 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
+[Director 1.1 · Learn caption design and sound timing from paired edits](director/LEARNING.md)
+
 [Director Studio 1.0 · Korean speech to captions, transparent titles and effects](director/STUDIO.md)
 
 [Premiere Pro 26.x · Caption Studio 26 v0.9 · Local AI review for Korean fillers and meaning-change alerts](docs/studio26.md)

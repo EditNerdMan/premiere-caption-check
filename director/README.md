@@ -1,5 +1,7 @@
 # EditNerdMan AI Broadcast Director · Reference Analyzer 0.1
 
+[1.1 · Paired learning / 맞춤 연출 학습](LEARNING.md)
+
 [Director Studio 1.0 · Local rough cuts / 가편집 도구](STUDIO.md)
 
 **macOS · Korean + English OCR · local review**

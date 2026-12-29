@@ -4,3 +4,4 @@ mlx-whisper==0.4.3
 numpy==2.5.5
 pillow==13.0.0
 pypdfium2==5.16.1
+fonttools==4.69.1

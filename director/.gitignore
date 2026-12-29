@@ -17,3 +17,10 @@
 *.jpg
 /defaults/
 !/panel/manifest.json
+
+*.prproj
+*.mxf
+*.jsonl
+*.aif
+*.aiff
+*.m4v

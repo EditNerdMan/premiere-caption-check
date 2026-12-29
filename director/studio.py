@@ -10,7 +10,6 @@ import operator
 import os
 import re
 import subprocess
-import tempfile
 import wave
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -20,9 +19,12 @@ from pathlib import Path
 import av
 import imageio_ffmpeg
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw
 
 import direction
+import localfonts
+import personal
+import title_runs
 
 HERE = Path(__file__).resolve().parent
 FF = imageio_ffmpeg.get_ffmpeg_exe()
@@ -222,9 +224,7 @@ def paint(row, p, design, color, W, H, factor=1):
         )
     )
     while size >= 12:
-        font = ImageFont.truetype(
-            "/System/Library/Fonts/AppleSDGothicNeo.ttc", size, index=6 if bold else 4
-        )
+        font = localfonts.font_for(p.get("font"), size, bold)
         txt = wrap(row["text"], font, W * (0.32 if factor == 0.81 else 0.74))
         gap = int(size * 0.16)
         x, y, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).multiline_textbbox(
@@ -310,6 +310,7 @@ def place(row, plate, W, H, p, samples, fps, exclude):
         for s in samples
         if row["start"] / fps - margin <= s["t"] < row["end"] / fps + 0.11
     ]
+    p = personal.tune(p, row)
     zones = (
         [(b, 0.035, 6) for s in targets for b in s["faces"]]
         + [(b, 0.033, 2) for s in targets for b in s["text"]]
@@ -344,11 +345,16 @@ def place(row, plate, W, H, p, samples, fps, exclude):
         0.41,
         0.32,
     ]:
-        for cx in [0.5, 0.29, 0.71, 0.07, 0.93, 0.38, 0.62]:
+        for cx in [p.get("x", 0.5), 0.5, 0.29, 0.71, 0.07, 0.93, 0.38, 0.62]:
             x = min(0.93 - w, max(0.07, cx - w / 2))
             y = min(0.91 - h, max(0.09, cy - h / 2))
             options.append(
-                (score(x, y), abs(y + h / 2 - p["y"]) + abs(cx - 0.5) * 0.65, x, y)
+                (
+                    score(x, y),
+                    abs(y + h / 2 - p["y"]) + abs(cx - p.get("x", 0.5)) * 0.65,
+                    x,
+                    y,
+                )
             )
     cost, _, x, y = min(options)
     flags = []
@@ -392,10 +398,15 @@ def effect(band, folder):
 def sounds(rows, fps, source, p, folder, out, mute):
     base = pcm(source)
     track = np.zeros_like(base)
+    planned = personal.effects(rows, p, fps) if p.get("director") else {}
     last = -100
     for row in rows:
         sec = row["start"] / fps
         band = row.get("sound", "auto")
+        ceiling = -18
+        if band == "auto" and p.get("director"):
+            sec, band, learned_peak = planned.get(row["start"], (sec, "off", -18))
+            ceiling = max(-35, min(-18, learned_peak))
         if (
             mute
             or band == "off"
@@ -413,10 +424,26 @@ def sounds(rows, fps, source, p, folder, out, mute):
             raise ValueError("Audio shorter than caption")
         local = base[max(0, j - SR // 6) : j + SR // 2]
         rms = 10 * math.log10(max(1e-9, float(np.mean(local**2))))
-        peak = min(-18, max(-35, rms - 3))
+        peak = min(ceiling, max(-35, rms - 3))
         track[j : j + len(signal)] += signal * 10 ** ((peak - db(signal)) / 20)
         last = sec
         row.update(sound=band, peak=round(peak, 1))
+    if p.get("director"):
+        dump(
+            out.parent / "timing.json",
+            [
+                {
+                    "frame": r["start"],
+                    "fxSeconds": round(
+                        planned.get(r["start"], (r["start"] / fps,))[0], 4
+                    ),
+                    "band": r["sound"],
+                    "peak": r.get("peak"),
+                }
+                for r in rows
+                if r.get("sound") != "off"
+            ],
+        )
     if db(track) > -18:
         track *= 10 ** ((-18 - db(track)) / 20)
     with wave.open(str(out), "wb") as f:
@@ -571,7 +598,6 @@ def render(out, rows, p, rate, W, H, total, opts):
     samples = read(out / "vision.json")
     if not samples:
         raise ValueError("No Vision samples")
-    color = accent(p, opts.page)
     (out / "cards").mkdir()
     last = 0
     for i, row in enumerate(rows, 1):
@@ -591,11 +617,13 @@ def render(out, rows, p, rate, W, H, total, opts):
         )
         if design not in (1, 2, 3, 4, 5):
             raise ValueError("Invalid design")
-        plate = paint(row, p, design, color, W, H)
+        tuned = personal.tune(p, row)
+        color = accent(tuned, opts.page)
+        plate = paint(row, tuned, design, color, W, H)
         pos, flags = place(row, plate, W, H, p, samples, fps, opts.exclude)
         if "collision" in flags:
             for factor in [0.9, 0.8, 0.81]:
-                small = paint(row, p, design, color, W, H, factor)
+                small = paint(row, tuned, design, color, W, H, factor)
                 newpos, newflags = place(
                     row, small, W, H, p, samples, fps, opts.exclude
                 )
@@ -619,9 +647,11 @@ def render(out, rows, p, rate, W, H, total, opts):
         sec = sample["start"] / fps
         video.seek(int(sec / v.time_base), stream=v)
         frame = next(f.to_image() for f in video.decode(v) if f.time >= sec - 0.02)
+    ref = personal.tune(p, sample)
+    color = accent(ref, opts.page)
     strip = Image.new("RGB", (2400, round(480 * H / W)))
     for n in [1, 2, 3, 4, 5]:
-        card = paint(sample, p, n, color, W, H)
+        card = paint(sample, ref, n, color, W, H)
         canvas = frame.copy()
         canvas.paste(
             card, place(sample, card, W, H, p, samples, fps, opts.exclude)[0], card
@@ -633,78 +663,39 @@ def render(out, rows, p, rate, W, H, total, opts):
     )
     xmlfile(out, rows, rate, W, H, total)
     review(out, rows, fps)
-    with tempfile.TemporaryDirectory(dir=out) as td:
-        folder = Path(td)
-        blank = folder / "blank.png"
-        Image.new("RGBA", (W, H)).save(blank)
-        with (folder / "list.txt").open("w") as f:
-
-            def add(path, count):
-                if count:
-                    print(
-                        "file '" + path + "'",
-                        "option framerate " + str(rate),
-                        f"duration {count / fps:.9f}",
-                        sep="\n",
-                        file=f,
-                    )
-
-            end = 0
-            for i, row in enumerate(rows, 1):
-                add("blank.png", row["start"] - end)
-                add(f"../cards/{i:04}.png", row["end"] - row["start"])
-                end = row["end"]
-            add("blank.png", total - end)
-            add("blank.png", 1)
-        ff(
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            folder / "list.txt",
-            "-vf",
-            f"fps={rate}",
-            "-frames:v",
-            total,
-            "-c:v",
-            "qtrle",
-            "-pix_fmt",
-            "argb",
-            out / "titles.mov",
-        )
-        with av.open(str(out / "titles.mov")) as alpha:
-            if alpha.streams.video[0].frames != total:
-                raise ValueError("Alpha duration mismatch")
-        ff(
-            "-i",
-            out / "picture.mp4",
-            "-i",
-            out / "titles.mov",
-            "-i",
-            out / "program.wav",
-            "-i",
-            out / "effects.wav",
-            "-filter_complex",
-            "[0:v][1:v]overlay=shortest=1,scale=1280:-2[v];[2:a][3:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.85:level=0:latency=1[a]",
-            "-map",
-            "[v]",
-            "-map",
-            "[a]",
-            "-c:v",
-            "libx264",
-            "-crf",
-            "18",
-            "-preset",
-            "ultrafast" if total > 20000 else "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "256k",
-            out / "preview.mp4",
-        )
+    title_runs.titles(out, rows, rate, W, H, total)
+    with av.open(str(out / "titles.mov")) as alpha:
+        if alpha.streams.video[0].frames != total:
+            raise ValueError("Alpha duration mismatch")
+    ff(
+        "-i",
+        out / "picture.mp4",
+        "-i",
+        out / "titles.mov",
+        "-i",
+        out / "program.wav",
+        "-i",
+        out / "effects.wav",
+        "-filter_complex",
+        "[0:v]scale=1280:-2[base];[1:v]scale=1280:-2:flags=bilinear[title];[base][title]overlay=shortest=1[v];[2:a][3:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.85:level=0:latency=1[a]",
+        "-map",
+        "[v]",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "18",
+        "-preset",
+        "ultrafast" if total > 20000 else "veryfast",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "256k",
+        out / "preview.mp4",
+    )
     with av.open(str(out / "preview.mp4")) as video:
         frames = video.streams.video[0].frames
         if frames != total:
@@ -790,6 +781,7 @@ def main():
     parser.add_argument("--model", type=Path, default=os.getenv("MODEL"))
     parser.add_argument("--edit", type=Path)
     parser.add_argument("--fx", type=Path)
+    parser.add_argument("--voice", type=Path)
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
     parser.add_argument("--library", type=Path)
@@ -828,6 +820,11 @@ def main():
             data = {"cues": [], "hits": [], "start": 0, "end": 6}
         p = profile(data, opts.pdf)
     dump(out / "profile.json", p)
+    if p.get("director") and not opts.voice:
+        print("Personal profile: effects disabled without a separate speech stem.")
+        opts.mute = True
+    if opts.voice and not opts.voice.is_file():
+        raise ValueError("Voice stem missing")
     src = opts.target.resolve()
     with av.open(str(src)) as movie:
         video = movie.streams.video[0]
@@ -838,7 +835,7 @@ def main():
             )
             if opts.seconds <= 0:
                 raise ValueError("Start after source end")
-        if not movie.streams.audio:
+        if not movie.streams.audio and not opts.voice:
             raise ValueError("Program audio required")
     rate = min(
         map(
@@ -869,18 +866,42 @@ def main():
         "-t",
         opts.seconds,
         out / "picture.mp4",
-        "-map",
-        "0:a:0",
-        "-ac",
-        2,
-        "-ar",
-        SR,
-        "-c:a",
-        "pcm_s16le",
-        out / "program.wav",
+        *(
+            []
+            if opts.voice
+            else [
+                "-map",
+                "0:a:0",
+                "-ac",
+                2,
+                "-ar",
+                SR,
+                "-c:a",
+                "pcm_s16le",
+                out / "program.wav",
+            ]
+        ),
     )
     with av.open(str(out / "picture.mp4")) as movie:
         total = movie.streams.video[0].frames
+    if opts.voice:
+        ff(
+            "-ss",
+            opts.start,
+            "-t",
+            opts.seconds,
+            "-i",
+            opts.voice,
+            "-map",
+            "0:a:0",
+            "-ar",
+            SR,
+            "-ac",
+            2,
+            "-c:a",
+            "pcm_s16le",
+            out / "program.wav",
+        )
     align_tail(out, total, rate)
     if total / float(rate) > 600:
         run(HERE / "guard-video", out / "picture.mp4", out / "faces.json", "fast")
@@ -940,6 +961,11 @@ def finish(out, rows, p, rate, total, opts):
         suggestions = direction.choose(
             rows, p, load_edit(opts.approved) if opts.approved else []
         )
+        if p.get("director"):
+            log = personal.apply(
+                rows, p, suggestions, bool(opts.approved or opts.design)
+            )
+            dump(out / "decisions.json", log)
         dump(out / "suggestions.json", suggestions)
         (out / "situations.srt").write_text(
             "".join(

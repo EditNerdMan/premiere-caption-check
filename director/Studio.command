@@ -8,6 +8,7 @@ if [[ -d defaults/model && -x defaults/llm/bin/python ]];then export DIRECTOR_DR
 echo "EditNerdMan  /  Director Studio"
 echo "파일은 Finder에서 터미널로 드래그하세요. 선택 항목은 Enter로 건너뜁니다."
 read -r -p "편집할 원본 영상 / Target > " target
+read -r -p "대사·현장음 WAV / Optional synced speech stem > " voice
 read -r -p "레퍼런스 영상·직접 URL·analysis.json·profile.json / Reference > " ref
 read -r -p "디자인 가이드 PDF / Optional PDF > " pdf
 read -r -p "효과음 폴더 / Optional WAV folder > " fx
@@ -20,8 +21,10 @@ clean(){ "$PY" -c 'import sys,shlex,os
 s=sys.argv[1].strip()
 print(s if os.path.exists(s) or s.startswith("https://") and "\\" not in s else " ".join(shlex.split(s)))' "$1"; }
 target=$(clean "$target")
+voice=$(clean "$voice")
 ref=$(clean "$ref")
 args=("$target" "$(dirname "$target")/Director-$(date +%Y%m%d-%H%M%S)" --start "${start:-0}" --seconds "${seconds:-60}")
+[[ -z "$voice" ]] || args+=(--voice "$voice")
 if [[ -d "$ref" ]]; then args+=(--library "$ref")
 elif [[ "$ref" == *profile.json ]]; then args+=(--profile "$ref")
 elif [[ -n "$ref" ]];then args+=(--ref "$ref");fi

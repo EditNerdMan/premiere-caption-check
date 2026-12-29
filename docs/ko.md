@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Director 1.1 · 클린본과 종편본, 프로젝트에서 연출 학습하기](../director/LEARNING.md)
+
 [Director Studio 1.0 · 한국어 받아쓰기부터 투명 자막 영상과 효과음까지](../director/STUDIO.md)
 
 [Premiere Pro 26.x 전용 Caption Studio 26 v0.9 · 로컬 AI 응답어 교정과 의미 변화 경고](studio26.md)
