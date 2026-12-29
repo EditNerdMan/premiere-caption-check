@@ -16,8 +16,8 @@ function profile(data){
   return p;
 }
 function ratio(x,y){return y?Number((100*x/y).toFixed(2)):null;}
-function compare(source,reference,terms=[],transfer=false){
-  const left=speech(source,terms).items,right=speech(reference).items;
+function compare(source,reference,terms=[],transfer=false,mode='keep'){
+  const left=speech(source,terms,mode).items,right=speech(reference).items;
   const index=items=>{
     const m=new Map();
     for(const {a} of items){
@@ -53,12 +53,12 @@ function compare(source,reference,terms=[],transfer=false){
   s.missRate=ratio(s.miss+s.wrong,s.miss+s.wrong+s.correct);
   return {stats,outcomes};
 }
-function audit(text,p=presets[0],reference=null,terms=[]){
+function audit(text,p=presets[0],reference=null,terms=[],mode='keep'){
   if(typeof text!=='string'||/[\0\uFFFD]/.test(text)||/^\s*Caption (Review|Translate QC)/.test(text))throw Error('format');
   if(!presets.includes(p))p=profile(p);
   const inspected=inspectCaptions(text,p.cps);
   const blocks=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/);
-  const comparison=reference===null?null:compare(text,reference,terms);
+  const comparison=reference===null?null:compare(text,reference,terms,false,mode);
   const rows=inspected.map((r,i)=>{
     const flags=r.flags.slice();
     const stop=flags.some(x=>x!=='fast');
@@ -77,11 +77,11 @@ function audit(text,p=presets[0],reference=null,terms=[]){
     return {n:r.n,start:r.start,end:r.end,speed:r.speed,level,flags,outcome};
   });
   const stop=rows.filter(x=>x.level==='STOP').length,review=rows.filter(x=>x.level==='REVIEW').length;
-  return {profile:p,rows,stop,review,score:ratio(rows.length-stop-review,rows.length),
+  return {profile:p,mode,rows,stop,review,score:ratio(rows.length-stop-review,rows.length),
     risk:stop?'STOP':review?'REVIEW':'OK',stats:comparison?comparison.stats:null};
 }
 function reports(q){
-  const meta={...q.profile,total:q.rows.length,stop:q.stop,review:q.review,score:q.score,risk:q.risk,...q.stats};
+  const meta={...q.profile,mode:q.mode,total:q.rows.length,stop:q.stop,review:q.review,score:q.score,risk:q.risk,...q.stats};
   const keys=Object.keys(meta);
   const heading=['cue','start_ms','end_ms','cps_measured','level','flags','comparison'];
   const body=q.rows.map(r=>[r.n,r.start,r.end,r.speed,r.level,r.flags.join('|'),r.outcome]);
@@ -103,4 +103,29 @@ async function saveReports(q,folder,tag){
     if((await f.read()).replace(/^\uFEFF/,'')!==data.replace(/^\uFEFF/,''))throw Error('verify');
   }
 }
-module.exports={referencePlan:(a,b)=>compare(a,b,[],true),presets,profile,compare,audit,reports,saveReports};
+// Only recurring spelling variants. Unchanged examples veto a global change.
+function learnTerms(source,reference){
+  const plan=compare(source,reference,[],true);
+  const pairs=new Map(),seen=new Map();
+  const token=/^[A-Za-z가-힣]{2,24}$/;
+  for(const {a,b,changed} of plan.items){
+    const src=a.body.split(/\s+/),dst=b.body.split(/\s+/);
+    for(const w of src)seen.set(w,(seen.get(w)||0)+1);
+    if(!changed||src.length!==dst.length)continue;
+    const diff=src.map((w,i)=>w!==dst[i]?i:-1).filter(i=>i>=0);
+    if(diff.length!==1)continue;
+    const i=diff[0],x=src[i],y=dst[i];
+    if(!token.test(x)||!token.test(y)||x.length!==y.length)continue;
+    if(x.toLowerCase()!==y.toLowerCase()&&Array.from(x).filter((c,n)=>c!==y[n]).length!==1)continue;
+    const v=pairs.get(x)||{to:y,n:0};
+    if(v.to===y)v.n++;
+    pairs.set(x,v);
+  }
+  const accepted=[];
+  for(const [x,v] of pairs){
+    if(v.n>=2&&v.n===seen.get(x))accepted.push([x,v.to]);
+  }
+  if(accepted.length>200)throw Error('dictionary');
+  return accepted;
+}
+module.exports={learnTerms,referencePlan:(a,b)=>compare(a,b,[],true),presets,profile,compare,audit,reports,saveReports};

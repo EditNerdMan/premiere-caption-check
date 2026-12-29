@@ -1,8 +1,17 @@
-# Caption Studio 26 · UXP preview 0.5.0
+# Caption Studio 26 · UXP preview 0.6.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.5.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.6.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Personal editing preferences · 0.6
+
+1. Load a dialogue SRT and press **Korean**. **Keep lines** preserves line breaks by default and flags lines over 27 characters. **Dialogue** considers splitting a single line over 32 characters at punctuation or a candidate sentence ending. **Length** uses the earlier 26-character balancing rule. Existing multiline captions stay intact. Changing mode recalculates Korean suggestions and reference statistics. Confirm if prompted about selected edits. Delivery thresholds use the separate QC preset.
+2. **Context** previews the preceding and following cues if speaker prefixes match and gaps are 0–1.2 seconds. Missing labels can match each other. Verify speakers against audio. No timestamps are shifted.
+3. For a local glossary, open [example input](../examples/style-input.srt) via **QC SRT** and [example reference](../examples/style-reference.srt) via **Reference**. **Term draft** extracts repeated, consistent replacements from unique time pairs. Choose a private folder and confirm. Review the TSV before opening it with **Terms**. The file may contain private names. Never commit a personal TSV. Loading a glossary resets QC comparison. Test it on a different episode.
+4. A candidate requires two occurrences with no contrary uses in the input. The two cues in each pair must differ by one word, with only a case change or one character changed in a same-length word of 2–24 Korean or Latin letters. The imported glossary can match substrings. Review every pick.
+
+**Independent check** · The rules were frozen before evaluation. On three separate episodes with 3,518 reference cues, v0.5 suggested changing 56 and v0.6 Keep lines suggested changing 3. On another episode, 852 unique exact time pairs included 23 actual text differences. Neither version predicted any of the 23 exactly. These figures describe different tasks. Lower editing noise does not establish higher recall. No private terms or reference transfers were used for prediction.
 
 ### Delivery checks · 0.5
 
@@ -27,7 +36,7 @@ Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → 
 3. **Batch** scans up to 100 selected SRT files sequentially, showing totals only. It counts every file selected, including alternate cuts. Failed files are excluded from cue totals. No batch writes. Use UTF-8, up to 10,000 cues and 2 million text characters per file.
 4. Terms are optional and kept in memory. One phrase per line protects that spelling. A source, tab and replacement suggest a literal substitution, including within longer words. Longest match first, up to 200 entries. A blank dictionary clears the list. Use a local private file.
 
-Suggestions use targeted Korean spelling and spacing rules plus balanced line breaks. Existing line breaks are kept. Review flags include more than 12 characters/s, lines over 26 characters and repeated words. Thresholds are review defaults. Inspect speaker turns and timing against the audio. No transcription or automatic retiming. Formatted or multi-speaker lines may be skipped.
+Suggestions use targeted Korean spelling and spacing rules plus balanced line breaks. Existing line breaks are kept. Review flags include more than 12 characters/s, lines over the mode limit and repeated words. Thresholds are review defaults. Inspect speaker turns and timing against the audio. No transcription or automatic retiming. Formatted or multi-speaker lines may be skipped.
 
 **Field check** · Premiere 26.0.2 on macOS matched the local engine on 13 distinct files including alternate edits and transcript drafts. 3,028 cues yielded 201 candidate cues, with 195 wraps and 7 spelling/spacing hits including one shared cue. These counts measure workload, not correction accuracy.
 
@@ -56,13 +65,22 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.5.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.6.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.6 개인 편집 설정
+
+1. 파일을 열고 **말자막**을 누릅니다. 기본값 **줄 유지**는 기존 한 줄을 보존하며 27자 초과를 경고합니다. **대화형**은 32자를 넘는 문장에서 문장부호나 종결 표현을 기준으로 두 줄을 제안합니다. **길이 기준**은 이전 26자 기준의 균형 분절입니다. 기준을 바꾸면 말자막 제안과 기준본 대조 통계를 다시 계산합니다. 납품 QC의 글자 수 기준은 별도입니다.
+2. **앞뒤 대사**는 화자 표시가 같고 간격이 0~1.2초인 이웃 문구를 보여 줍니다. 양쪽에 화자 표시가 없을 때는 실제 음성으로 확인하세요. 시각이나 화자 구분을 자동 변경하지 않습니다.
+3. **납품 SRT**로 [가상 초안](../examples/style-input.srt)을, **기준본 대조**로 [가상 기준본](../examples/style-reference.srt)을 엽니다. **사전 후보**에서 개인 폴더를 고르고 실행합니다. 자동 적용되지 않으므로 TSV를 검토한 뒤 **사전**으로 불러오세요. 개인 이름이 들어갈 수 있으므로 공개하지 마세요.
+4. 동일 시각에서 한 단어만 바뀌고 입력 전체에서 두 번 이상 예외 없이 같은 표기로 고쳐진 경우만 후보로 추립니다. 길이가 같은 한글·영문 2~24자 중 대소문자 차이나 한 글자 변경만 허용합니다. 불러온 사전은 긴 단어 일부에도 적용될 수 있습니다. 다른 회차에서 검토하세요.
+
+개발 후 규칙을 고정해 별도 3개 회차의 기준 문구 3,518건을 보존 검사했습니다. 불필요한 제안은 56건에서 3건으로 줄었습니다. 별도 다른 회차의 시간 일치 852건 중 실제 변경 문구 23건은 두 버전 모두 예측하지 못했습니다. 자동 교정 성능에 개인 사전과 기준 문구 복사 결과를 포함하지 않았습니다.
 
 ### v0.5 방송 납품 검수
 
@@ -81,7 +99,7 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 3. **일괄 검사**는 한 번에 SRT 최대 100개를 순서대로 읽어 통계만 표시합니다. 편집본별로 집계하며 실패한 파일의 항목은 합계에서 제외합니다. 파일당 UTF-8, 1만 건과 200만 문자 이내를 지원합니다.
 4. 사전은 한 줄에 보호어 하나 또는 원문과 교정어를 탭으로 구분해 최대 200개까지 작성합니다. 긴 표현이 우선이며 단어 일부에도 적용될 수 있습니다. 빈 파일을 불러오면 초기화됩니다. 개인 사전은 로컬에서만 사용하세요.
 
-일부 표기·띄어쓰기와 한 줄 자막의 분절을 제안합니다. 초당 12자 초과, 한 줄 26자 초과, 같은 말의 반복은 검토 신호입니다. 발화 의미와 화자, 노출 시간은 직접 확인하세요. 음성 전사와 시간 자동 변경은 하지 않습니다.
+일부 표기·띄어쓰기와 한 줄 자막의 분절을 제안합니다. 초당 12자 초과, 설정한 한 줄 길이 초과, 같은 말의 반복은 검토 신호입니다. 발화 의미와 화자, 노출 시간은 직접 확인하세요. 음성 전사와 시간 자동 변경은 하지 않습니다.
 
 macOS Premiere 26.0.2에서 편집본·전사 초안을 포함한 서로 다른 13개 파일을 검사했습니다. 3,028건 중 수정 후보는 201건입니다. 표기 7건과 줄바꿈 195건 중 1건이 중복됩니다. 이 수치는 교정 정확도를 뜻하지 않습니다.
 

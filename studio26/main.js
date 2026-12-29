@@ -7,8 +7,9 @@ const {target}=require('./host.js');
 const {pack,restore,scan}=require('./queue.js');
 const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
-const {dictionary,speech,summary,textEdits,batch}=require('./speech.js');
-const {referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
+const {modes,context,dictionary,speech,summary,textEdits,batch}=require('./speech.js');
+const {learnTerms,referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
+let mode=modes[0];
 let refText=null;
 let qcText='',qcName='',qc=null,policy=presets[0],cursor=-1,undo=null;
 let input='',plan=null,terms=[];
@@ -23,6 +24,9 @@ const t=(ko,eng)=>en?eng:ko;
 const say=s=>{el('status').textContent=s;};
 const states={approved:['승인','Approved'],fix:['수정 필요','Needs changes'],hold:['보류','On hold'],pending:['미검토','Pending'],reviewed:['검토 완료','Reviewed']};
 function render(){
+  el('mode').textContent=({keep:t('줄 유지','Keep lines'),talk:t('대화형','Dialogue'),wrap:t('길이 기준','Length')})[mode];
+  el('context').disabled=!plan||!plan.mode;
+  el('learn').disabled=!refText;
   el('transfer').disabled=!qc||!qc.stats||!qc.stats.differences;
   el('preset').textContent=policy.name;
   el('undoAll').disabled=!undo||undo.plan!==plan;
@@ -36,8 +40,8 @@ function render(){
   const item=plan&&plan.items[i];
   el('pick').disabled=!item||!item.changed;
   el('pick').textContent=item&&item.selected?t('선택 해제','Unpick'):t('선택','Pick');
-  for(const [id,label] of Object.entries({transfer:'Use diff',qc:'QC SRT',custom:'Rules JSON',ref:'Reference',issue:'Flag ›',selectAll:'Pick all edits',undoAll:'Restore picks',speech:'Korean',terms:'Terms',reviewNext:'Flag ›',batch:'Batch',auto:'Suggest',compare:'Compare SRT',exportPair:'Save SRT',match:'Check CC',stage:'Bin + marks',store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
-    el(id).textContent=en?label:({transfer:'차이 검토',qc:'납품 SRT',custom:'기준 JSON',ref:'기준본 대조',issue:'경고 ›',selectAll:'제안 전체 선택',undoAll:'선택 복원',speech:'말자막',terms:'사전',reviewNext:'후보 ›',batch:'일괄 검사',auto:'자동 제안',compare:'수정본 비교',exportPair:'SRT 저장',match:'배치 대조',stage:'빈 + 마커',store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
+  for(const [id,label] of Object.entries({learn:'Term draft',context:'Context',transfer:'Use diff',qc:'QC SRT',custom:'Rules JSON',ref:'Reference',issue:'Flag ›',selectAll:'Pick all edits',undoAll:'Restore picks',speech:'Korean',terms:'Terms',reviewNext:'Flag ›',batch:'Batch',auto:'Suggest',compare:'Compare SRT',exportPair:'Save SRT',match:'Check CC',stage:'Bin + marks',store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
+    el(id).textContent=en?label:({learn:'사전 후보',context:'앞뒤 대사',transfer:'차이 검토',qc:'납품 SRT',custom:'기준 JSON',ref:'기준본 대조',issue:'경고 ›',selectAll:'제안 전체 선택',undoAll:'선택 복원',speech:'말자막',terms:'사전',reviewNext:'후보 ›',batch:'일괄 검사',auto:'자동 제안',compare:'수정본 비교',exportPair:'SRT 저장',match:'배치 대조',stage:'빈 + 마커',store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
   }
 }
 function bind(id,fn){
@@ -82,13 +86,14 @@ function qualityLabel(){
     const s=qc.stats;
     line+='\n'+t('짝 ','Pairs ')+s.paired+'/'+s.source+t(' · 기준 ',' · Ref ')+s.reference+
       t(' · 차이 ',' · Diffs ')+s.differences+t(' · 교정 일치 ',' · Fixed ')+s.correct;
+    line+='\n'+t('불필요 제안 ','Extra edits ')+s.falseAlarm+t(' · 누락 ',' · Miss ')+s.miss+t(' · 불일치 ',' · Wrong ')+s.wrong;
     if(!s.paired)line+=t(' · 대조 불가',' · No match');
   }
   return line;
 }
 function setPolicy(p){
   policy=p;cursor=-1;refText=null;
-  if(qc)qc=audit(qcText,policy);
+  if(qc)qc=audit(qcText,policy,null,terms,mode);
 }
 bind('preset',()=>setPolicy(presets[(presets.indexOf(policy)+1)%presets.length]));
 bind('custom',async()=>{
@@ -100,7 +105,7 @@ bind('custom',async()=>{
 bind('qc',async()=>{
   const f=await fs.getFileForOpening({types:['srt']});
   if(!f)return;
-  const text=await f.read(),result=audit(text,policy);
+  const text=await f.read(),result=audit(text,policy,null,terms,mode);
   refText=null;qc=result;qcName=f.name;qcText=text;cursor=-1;
 });
 bind('ref',async()=>{
@@ -108,7 +113,7 @@ bind('ref',async()=>{
   const f=await fs.getFileForOpening({types:['srt']});
   if(!f)return;
   const ref=await f.read();
-  qc=audit(qcText,policy,ref,terms);refText=ref;cursor=-1;
+  qc=audit(qcText,policy,ref,terms,mode);refText=ref;cursor=-1;
   say(t('동일 시간만 대조 · 보고서에서 제외 건수 확인','Exact intervals only · check unmatched counts'));
 });
 bind('transfer',()=>{
@@ -216,6 +221,34 @@ function report(s){
     t(' · 줄바꿈 ',' · Wrap ')+(s.wrap||0)+t(' · 빠름 ',' · Fast ')+(s.fast||0)+
     t(' · 장문 ',' · Long ')+(s.long||0)+t(' · 반복 ',' · Repeat ')+(s.repeat||0);
 }
+bind('mode',()=>{
+  if(plan&&plan.items.some(x=>x.selected)){
+    armed={switchMode:true};
+    return say(t('실행 시 제안 선택 초기화','Confirm to reset picks and switch'));
+  }
+  switchMode();
+});
+function switchMode(){
+  mode=modes[(modes.indexOf(mode)+1)%modes.length];
+  if(plan&&plan.mode)plan=speech(input,terms,mode);
+  if(qc)qc=audit(qcText,policy,refText,terms,mode);
+  undo=null;cursor=-1;
+  say(t('분절 기준 변경 · 시간 유지','Line policy changed · times preserved'));
+}
+bind('context',()=>{
+  if(!plan||!plan.mode)return;
+  const [before,after]=context(plan,i);
+  say(t('앞 ','Prev ')+(before||'—')+'\n'+t('뒤 ','Next ')+(after||'—'));
+});
+bind('learn',async()=>{
+  if(!refText)throw Error('qc');
+  const pairs=learnTerms(qcText,refText);
+  if(!pairs.length)return say(t('반복된 단일 표기 변경 없음','No recurring term pairs'));
+  const folder=await fs.getFolder();
+  if(!folder)return;
+  armed={folder,pairs};
+  say(t('개인 단어 포함 · TSV 저장 ','Private terms · save TSV ')+pairs.length+' · '+folder.name);
+});
 bind('terms',async()=>{
   const f=await fs.getFileForOpening({types:['txt','tsv']});
   if(!f)return;
@@ -225,7 +258,7 @@ bind('terms',async()=>{
   say(t('사전 적용 · 말자막을 누르세요 ','Terms loaded · press Korean ')+terms.length);
 });
 bind('speech',()=>{
-  plan=speech(input,terms);
+  plan=speech(input,terms,mode);
   i=Math.max(0,plan.items.findIndex(x=>x.changed));
   say(report(summary(plan)));
 });
@@ -241,7 +274,7 @@ bind('batch',async()=>{
   const files=await fs.getFileForOpening({types:['srt'],allowMultiple:true});
   if(!files||!files.length)return;
   say(t('검사 중','Scanning'));
-  const result=await batch(files,terms);
+  const result=await batch(files,terms,mode);
   say(t('파일 ','Files ')+result.files+t(' · 실패 ',' · Failed ')+result.failed+'\n'+report(result));
 });
 for(const id of ['auto','compare'])bind(id,async()=>{
@@ -286,6 +319,14 @@ for(const id of ['exportPair','stage'])bind(id,async()=>{
 });
 bind('confirm',async action=>{
   if(!action)return;
+  if(action.switchMode)return switchMode();
+  if(action.pairs){
+    const f=await action.folder.createFile('Terms-'+Date.now()+'.tsv',{overwrite:false});
+    const value=action.pairs.map(pair=>pair.join('\t')).join('\n')+'\n';
+    await f.write(value);
+    if(await f.read()!==value)throw Error('verify');
+    return say(t('후보 저장 · 검토 후 사전에서 열기','Saved · review before loading Terms'));
+  }
   if(action.transfer){
     const proposed=referencePlan(qcText,refText);
     loadText(qcText);plan=proposed;i=plan.items.findIndex(x=>x.changed);

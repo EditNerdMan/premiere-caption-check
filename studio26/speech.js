@@ -1,7 +1,14 @@
 'use strict';
 const {prepare}=require('./repair.js');
 const width=s=>Array.from(s).length;
+const modes=['keep','talk','wrap'];
 const rules=[
+  [/할려고(?=$|[\s.,?!])/g,'하려고'],
+  [/([가-힣]을|[가-힣]는|[가-힣]던)(때문에|것처럼|것보다|것도|것을|것은|거잖아요|거라고|거야|거예요)(?=$|[\s.,?!])/g,'$1 $2'],
+  [/([가-힣]을|할|될|볼|갈|올)(때마다|때는|때가|때도|때)(?=$|[\s.,?!])/g,'$1 $2'],
+  [/(^|\s)(왠만하면|왠만한|왠만해서는)(?=$|[\s.,?!])/g,(_,lead,word)=>lead+'웬'+word.slice(1)],
+  [/(^|\s)(어떻해|어떻하죠)(?=$|[\s.,?!])/g,(_,lead,word)=>lead+(word==='어떻해'?'어떡해':'어떡하죠')],
+  [/(^|\s)(pdf|itq|usb|hdmi|html|cctv|dvd|cpu|gpu)(?=을|를|은|는|이|가|로|에서|$|[\s.,?!])/gi,word=>word.toUpperCase()],
   [/([가-힣]는)(건가요|거죠|거예요|것입니다)(?=$|[\s.,?!])/g,'$1 $2'],
   [/몇일(?=$|[은이면에간도을이나\s.,?!])/g,'며칠'],
   [/됬/g,'됐'],[/되요(?=$|[\s.,?!])/g,'돼요'],[/할께요/g,'할게요'],
@@ -44,9 +51,10 @@ function splitLine(s,protectedTerms){
   }
   return cut<0?s:s.slice(0,cut)+'\n'+s.slice(cut+1);
 }
-function speech(text,terms=[]){
+function speech(text,terms=[],mode='keep'){
+  if(!modes.includes(mode))throw Error('mode');
   const plan=prepare(text);
-  plan.speech=true;
+  plan.speech=true;plan.mode=mode;
   const names=terms.reduce((a,pair)=>a.concat(pair),[]);
   const matcher=terms.length?new RegExp(terms.map(([a])=>a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'):null;
   const lookup=new Map(terms);
@@ -57,7 +65,7 @@ function speech(text,terms=[]){
     const raw=a.body.slice(prefix.length);
     let body=raw;
     const locked=/[<>\[\]{}]|https?:|www\.|@|^\s*[-–—]|\n\s*[-–—]/m.test(raw);
-    if(!locked&&/[가-힣]/.test(raw)){
+    if(!locked&&(/[가-힣]/.test(raw)||matcher)){
       const clean=s=>{
         let result=s.replace(/[ \t]{2,}/g,' ');
         for(const [pattern,to] of rules)result=result.replace(pattern,to);
@@ -74,18 +82,20 @@ function speech(text,terms=[]){
         }
         body+=clean(raw.slice(pos));
       }else body=clean(raw);
-      const wrapped=splitLine(prefix+body,prefix?[...names,prefix]:names);
-      if(wrapped!==prefix+body){flags.add('wrap');body=wrapped.slice(prefix.length);}
+      const line=prefix+body;
+      const canSplit=mode==='wrap'||(mode==='talk'&&width(line)>32&&/[.!?,요다] /.test(line));
+      const wrapped=canSplit?splitLine(line,prefix?[...names,prefix]:names):line;
+      if(wrapped!==line&&(mode==='wrap'||/[.!?,요다]\n/.test(wrapped))){flags.add('wrap');body=wrapped.slice(prefix.length);}
     }
     const cps=Math.ceil(width(raw.replace(/\s+/g,' '))*1000/(a.end-a.ms));
     if(cps>12)flags.add('fast');
-    if((prefix+body).split('\n').some(v=>width(v)>26))flags.add('long');
+    if((prefix+body).split('\n').some(v=>width(v)>(mode==='keep'?27:26)))flags.add('long');
     if(/(?:^|\s)([가-힣]{1,12})(?:\s+\1){2,}(?=\s|$)/.test(raw))flags.add('repeat');
     if(locked)flags.add('protected');
     item.b={...a,body:prefix+body};
     item.changed=item.b.body!==a.body;
     item.flags=Array.from(flags);
-    item.cps=cps;
+    item.cps=cps;item.speaker=prefix;
     for(const f of flags)counts[f]=(counts[f]||0)+1;
   }
   plan.counts=counts;
@@ -113,16 +123,27 @@ function textEdits(plan){
   }))throw Error('format');
   return {text,chosen};
 }
-async function batch(files,terms){
+async function batch(files,terms,mode='keep'){
   const totals={files:0,failed:0,cues:0,changes:0,ko:0,term:0,fast:0,wrap:0,long:0,repeat:0};
   if(!files.length||files.length>100)throw Error('batch');
   for(const file of files){
     try{
-      const stats=summary(speech(await file.read(),terms));
+      const stats=summary(speech(await file.read(),terms,mode));
       for(const key of Object.keys(stats))totals[key]=(totals[key]||0)+stats[key];
       totals.files++;
     }catch(e){totals.failed++;}
   }
   return totals;
 }
-module.exports={dictionary,speech,summary,textEdits,batch};
+// Neighbours are context only. Never merge turns or infer a speaker.
+function context(plan,i){
+  const row=plan.items[i];
+  if(!row||!plan.mode)return [];
+  return [-1,1].map(delta=>{
+    const other=plan.items[i+delta];
+    if(!other||row.speaker!==other.speaker)return '';
+    const gap=delta<0?row.a.ms-other.a.end:other.a.ms-row.a.end;
+    return gap<0||gap>1200?'':other.a.body;
+  });
+}
+module.exports={dictionary,speech,summary,textEdits,batch,context,modes};

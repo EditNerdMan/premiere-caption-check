@@ -2,7 +2,7 @@
   "manifestVersion":5,
   "id":"com.editnerdman.captionstudio26",
   "name":"EditNerdMan Caption Studio 26",
-  "version":"0.5.0",
+  "version":"0.6.0",
   "main":"index.html",
   "host":{"app":"premierepro","minVersion":"26.0.0","maxVersion":"26.99.99"},
   "entrypoints":[{"type":"panel","id":"captionStudio26","label":{"default":"Caption Studio 26"},"minimumSize":{"width":310,"height":410},"preferredFloatingSize":{"width":450,"height":810}}],

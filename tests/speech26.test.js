@@ -26,7 +26,7 @@ test('markup, links, sound cues and two-speaker lines pass through',()=>{
 test('wrapping preserves words, prior line breaks and protected terms',()=>{
   const term='새벽 하늘 관측소';
   const s='오늘 떠나는 여행은 새벽 하늘 관측소 입구에서 출발합니다';
-  const result=inspect(s,dictionary(term));
+  const result=speech(cue(s),dictionary(term),'wrap').items[0];
   assert.ok(result.flags.includes('wrap'));
   assert.ok(result.b.body.includes(term));
   assert.equal(result.b.body.replace('\n',' '),s);

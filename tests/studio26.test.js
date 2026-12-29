@@ -70,7 +70,7 @@ test('actual panel controls disarm writes when selection or language changes',as
 test('installed Studio build is reproducible and distinct from other CCX files',()=>{
   const dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'studio26-'));
   require('node:child_process').execFileSync('python3',['-B','scripts/studio26.py',dir]);
-  for(const name of ['Caption-Studio-26-0.5.0.ccx','SHA256SUMS']){
+  for(const name of ['Caption-Studio-26-0.6.0.ccx','SHA256SUMS']){
     assert.ok(fs.readFileSync(dir+'/'+name).equals(fs.readFileSync('packages/studio26/'+name)));
   }
 });
