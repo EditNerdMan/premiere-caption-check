@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:">
+<title>EditNerdMan • Reference Review</title>
+<style>
+*{box-sizing:border-box}body{background:#101416;color:#eff4f2;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:0}main{max-width:1280px;margin:auto;padding:30px}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}b,.accent{color:#8ff0c6}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1.4px;margin:8px 0}p,small{color:#b0c1c4}button,label,select{border:1px solid #435355;border-radius:8px;background:#232c30;padding:10px 15px;font:inherit;color:inherit;cursor:pointer}button:hover,label:hover,button.active{background:#8ff0c6;color:#102a23}article,aside{border:1px solid #334145;border-radius:14px;padding:18px;background:#191f22;min-width:0}section{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-top:18px}#screen{background:#080a0b;position:relative;margin-bottom:16px}video{width:100%;display:block;max-height:460px}#box{position:absolute;border:2px solid #8ff0c6;pointer-events:none;box-shadow:0 0 0 1px #132a22}#list{max-height:550px;overflow:auto;margin-top:14px}#list button{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;font-size:14px;background:transparent;border:0;border-bottom:1px solid #364043;border-radius:0;padding:13px 6px;gap:6px;font-variant-numeric:tabular-nums}#list button:hover,#list .active{background:#30453f;color:white}i{display:inline-block;width:17px;height:17px;border-radius:4px;border:1px solid #777;vertical-align:middle}#stats{display:flex;gap:25px;flex-wrap:wrap}#stats strong{font-size:24px;display:block}canvas{width:100%;height:84px;background:#161e20;border-radius:8px;cursor:pointer;margin-top:20px}#detail{white-space:pre-wrap;font-variant-numeric:tabular-nums}#notice{color:#ffca82}a{color:#8ff0c6}input{max-width:100%}summary{cursor:pointer}#screen:has(video:not([src])){display:none}@media(max-width:800px){section{grid-template-columns:1fr}main{padding:14px}#list{max-height:360px}}
+</style>
+<main><header><b>EDITNERDMAN　/　BROADCAST DIRECTOR　01</b><button id="save">CSV 내보내기</button></header>
+<h1>레퍼런스 검토</h1><p id="meta"></p><div id="stats"></div>
+<canvas id="timeline" width="1500" height="110" aria-label="위 자막, 아래 소리 후보 분포"></canvas>
+<small>위 · 자막 영역　 아래 · 타격 후보　 /　시간대를 클릭하면 가까운 항목으로 이동합니다.</small>
+<section><article><div id="screen"><video controls playsinline></video><div id="box" hidden></div></div>
+<div class="row"><label>원본 영상 연결 <input type="file" accept="video/*" id="file"></label></div>
+<p id="notice">분석한 영상과 같은 파일을 선택하세요. 영상은 이 기기에서만 재생됩니다.</p>
+<div id="detail">오른쪽에서 검토할 항목을 선택하세요.</div><p id="related"></p>
+<div class="row"><button id="back">이전</button><button id="next">다음</button><button id="play">앞 0.5초부터 재생</button></div>
+<p>내 판단 · CSV로 저장하기 전까지 이 창에서만 유지됩니다.</p>
+<div class="row"><button id="yes">채택</button><button id="no">제외</button><button id="clear">보류</button></div>
+</article><aside><nav><button id="all">전체</button><button id="text">자막</button><button id="audio">소리</button><button id="near">동시 후보</button></nav>
+<div id="list"></div></aside></section>
+<details><summary>분석 기준과 한계</summary><p>색상은 인식 영역 안에서 자주 나타나는 색과 대비색입니다. 실제 서체·레이어 색상과 다를 수 있습니다. 좌표는 좌상단 기준 화면 비율입니다. 영상에 따라 로고·소품이나 움직이는 한 자막이 여러 항목으로 잡힙니다. 표시 시각은 표본에 근거한 추정치입니다.</p><p>소리는 첫 오디오 트랙을 모노로 변환하여 20ms 에너지 증가와 표본 피크를 측정했습니다. 대사·웃음·음악도 잡힐 수 있습니다. 레벨은 믹스의 dBFS이며 효과음 클립 게인이 아닙니다. 동시 후보는 자막 첫 검출과 350ms 이내입니다. 원본을 듣고 채택하세요.</p></details>
+</main>
+<script>
+const data=JSON.parse(atob('__REPORT__')),el=id=>document.getElementById(id),v=document.querySelector('video');
+const styles={lower:'하단',display:'대형',inset:'화면 내',low:'저역',mid:'중역',high:'고역'};
+const stamp=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'),pct=x=>(x*100).toFixed(1)+'%';
+const rows=[...data.cues.map((x,i)=>({...x,i,t:x.start,type:'text'})),...data.hits.map(x=>({...x,t:x.time,type:'audio'}))].sort((a,b)=>a.t-b.t);
+let active,visible=[],url='',mode='all';
+el('meta').textContent=stamp(data.start)+' – '+stamp(data.end)+'　/　'+data.fps.toFixed(2)+' fps　/　'+data.interval+'초 간격　/　표본 '+data.samples+'장 · 누락 '+data.failedFrames+'장'+(data.audio?'':' · 음향 없음');
+const pairs=data.hits.filter(x=>x.cue!=null);
+for(const [label,n] of [['하단',data.cues.filter(c=>c.style==='lower').length],['대형·화면 내',data.cues.filter(c=>c.style!=='lower').length],['타격 후보',data.hits.length],['동시 후보',pairs.length]]){
+ const a=document.createElement('div');a.textContent=label;const b=document.createElement('strong');b.textContent=n;a.append(b);el('stats').append(a)
+}
+const canvas=el('timeline'),ctx=canvas.getContext('2d');
+function draw(){
+ ctx.clearRect(0,0,1500,110);
+ for(const r of rows){
+  const x=(r.t-data.start)/(data.end-data.start)*1500;
+  ctx.fillStyle=r.type==='text'?'#8ff0c6':r.cue!=null?'#ffc184':'#8395af';
+  ctx.fillRect(x,53,2,r.type==='text'?-Math.min(49,r.h*360):Math.min(53,r.riseDB*1.8))
+ }
+ if(active){ctx.fillStyle='white';ctx.fillRect((active.t-data.start)/(data.end-data.start)*1500,0,3,110)}
+}
+function overlay(){
+ const r=active,box=el('box');
+ box.hidden=!v.videoWidth||!r||r.type!=='text'||v.currentTime<r.t-0.05||v.currentTime>=r.end;
+ if(box.hidden)return;
+ const s=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;
+ Object.assign(box.style,{left:((v.clientWidth-w)/2+w*r.x)+'px',top:((v.clientHeight-h)/2+h*r.y)+'px',width:w*r.w+'px',height:h*r.h+'px'})
+}
+function choose(r){
+ if(!r)return;
+ if(active)active.button.classList.remove('active');active=r;r.button.classList.add('active');
+ const t=r.type==='text';
+ el('detail').textContent=stamp(r.t)+'　'+styles[r.style||r.band]+'　·　'+(r.mark||'보류')+'\n'+(t?
+ '추정 종료 '+stamp(r.end)+'　OCR 신뢰도 '+pct(r.confidence)+'\n좌표 '+pct(r.x)+' / '+pct(r.y)+'　크기 '+pct(r.w)+' × '+pct(r.h)+'\n대비색 '+r.ink+'　대표색 '+r.backing:
+ '표본 피크 '+r.peakDBFS.toFixed(1)+' dBFS　RMS '+r.rmsDBFS.toFixed(1)+' dBFS\n직전 대비 +'+r.riseDB.toFixed(1)+' dB');
+ el('related').textContent=t?pairs.filter(h=>h.cue===r.i).map(h=>'소리 '+stamp(h.time)).join(' · '):r.cue==null?'근접 자막 없음':'자막 첫 검출 대비 '+Math.round((r.t-data.cues[r.cue].start)*1000)+' ms';
+ if(v.readyState){v.pause();v.currentTime=r.t}
+ draw();overlay()
+}
+function select(r){choose(r);if(r)r.button.scrollIntoView({block:'nearest'})}
+function show(m){
+ mode=m;visible=rows.filter(r=>m==='all'||r.type===m||(m==='near'&&r.cue!=null));
+ for(const k of ['all','text','audio','near'])el(k).classList.toggle('active',m===k);
+ el('list').replaceChildren(...visible.map(r=>r.button));
+ if(!visible.length){el('list').textContent='이 조건의 후보가 없습니다.';active=null;el('detail').textContent='후보 없음';el('related').textContent='';overlay();draw()}else choose(visible[0])
+}
+for(const r of rows){
+ const a=document.createElement('button');r.button=a;a.onclick=()=>choose(r);
+ a.textContent=stamp(r.t)+'　'+styles[r.style||r.band];
+ if(r.type==='text'){for(const c of [r.ink,r.backing]){const i=document.createElement('i');i.style.background=c;a.append(i)}}
+ else {const level=document.createElement('span');level.textContent=r.peakDBFS.toFixed(1)+' dBFS'+(r.cue==null?'':' ↔');a.append(level)}
+ r.tag=document.createElement('span');a.append(r.tag)
+}
+for(const k of ['all','text','audio','near'])el(k).onclick=()=>show(k);
+for(const [id,val] of [['yes','채택'],['no','제외'],['clear','']])el(id).onclick=()=>{if(active){active.mark=val;active.tag.textContent=val;choose(active)}};
+el('back').onclick=()=>select(visible[visible.indexOf(active)-1]);el('next').onclick=()=>select(visible[visible.indexOf(active)+1]);
+canvas.onclick=e=>{const t=data.start+e.offsetX/canvas.clientWidth*(data.end-data.start);select(visible.reduce((a,b)=>!a||Math.abs(t-b.t)<Math.abs(t-a.t)?b:a,null))};
+el('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url};
+v.onloadedmetadata=()=>{el('notice').textContent=v.duration<data.end-.1?'영상 길이가 짧습니다. 원본을 확인하세요.':'파일 연결됨 · 같은 편집본인지 확인하세요.';choose(active)};
+v.onerror=()=>el('notice').textContent='브라우저가 이 코덱을 재생할 수 없습니다. 원본 플레이어로 확인하세요.';
+v.ontimeupdate=overlay;window.onresize=overlay;el('play').onclick=()=>{if(v.readyState&&active){v.currentTime=Math.max(0,active.t-.5);v.play()}};
+el('save').onclick=()=>{
+ const keys=['type','t','end','style','x','y','w','h','ink','backing','confidence','band','peakDBFS','rmsDBFS','riseDB','nearCaptionSec','mark'];
+ const lines=rows.map(r=>keys.map(k=>k==='nearCaptionSec'?(r.cue==null?'':data.cues[r.cue].start):r[k]??'').join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[keys.join(','),...lines].join('\r\n')],{type:'text/csv'}));a.download='reference-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+show(mode);
+</script></html>
