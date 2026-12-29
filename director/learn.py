@@ -207,7 +207,7 @@ def validate(profile, test):
     return {"count": len(test), "global": scores(False), "contextual": scores(True)}
 
 
-def evaluate(sets, out):
+def evaluate(sets, out, show=None, examples=()):
     if len(sets) < 2:
         raise ValueError("Training and independent episode required")
     prof = fit(sets[:-1])
@@ -215,6 +215,10 @@ def evaluate(sets, out):
         import intent
 
         prof["intent"] = intent.fit(sets[:-1])
+    if show:
+        import production
+
+        prof = production.train(sets[:-1], show, examples)
     report = validate(prof, sets[-1])
     dump(out / "profile.json", prof)
     dump(out / "holdout.json", report)
@@ -256,7 +260,12 @@ def train(config, out):
             intent.annotate(data, beats.envelope(r["speech"]), beats.cuts(r["clean"]))
         dump(out / f"measurements-{i + 1}.json", data)
         sets.append(data)
-    return evaluate(sets, out)
+    return evaluate(
+        sets,
+        out,
+        config[0].get("show"),
+        [g[3] for name in names[:-1] for g in projects[name]["graphics"]],
+    )
 
 
 if __name__ == "__main__":

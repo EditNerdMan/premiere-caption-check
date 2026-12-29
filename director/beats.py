@@ -34,6 +34,10 @@ def cuts(path):
         "-",
     ]
     raw = subprocess.check_output(cmd)
+    return boundaries(raw)
+
+
+def boundaries(raw):
     f = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 2304).astype(np.int16)
     delta = np.abs(np.diff(f, axis=0)).mean(1)
     return [

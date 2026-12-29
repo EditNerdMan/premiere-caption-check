@@ -18,7 +18,7 @@ async function navigate(step){
   document.getElementById('review').textContent=(index+1)+' / '+n+' · '+frame+' f';
   const cue=r.graphics.find(c=>c.start===frame);
   document.getElementById('cue').textContent=cue?cue.text:'';
-  return frame;
+  document.getElementById('correction').value=cue?cue.text:''; return frame;
 }
 for(const [id,step] of [['prev',-1],['next',1]]){
  document.getElementById(id).onclick=async()=>{
@@ -102,7 +102,7 @@ document.getElementById('assemble').onclick=async()=>{
     check(names.concat('ready.json').every(get),'Choose a completed Director folder');
     reviewSession=null;
     await assemble(await pp.Project.getActiveProject(),names.map(n=>get(n).nativePath),JSON.parse(await get('ready.json').read()),emit);
-    reviewSession.srt=get('captions.srt')?.nativePath;
+    reviewSession.dir=dir;reviewSession.srt=get('captions.srt')?.nativePath;
   }catch(e){await emit(String(e));}
   finally{running=false;}
 };
@@ -191,3 +191,40 @@ for(const id of ['srt','graphic']){
   finally{running=false;}
  };
 }
+
+function serialize(rows,tb){
+ function stamp(frame){
+  const ms=Math.round(frame*tb/254016000);
+  const pad=(x,n=2)=>String(Math.floor(x)).padStart(n,'0');
+  return pad(ms/3600000)+':'+pad(ms/60000%60)+':'+pad(ms/1000%60)+','+pad(ms%1000,3);
+ }
+ let end=0;
+ return rows.map((c,i)=>{
+  check(Number.isInteger(c.start)&&Number.isInteger(c.end)&&c.start>=end&&c.end>c.start&&c.text.trim()&&!/[\r\n\0]/.test(c.text),'Invalid cue '+(i+1));
+  end=c.end;
+  return (i+1)+'\n'+stamp(c.start)+' --> '+stamp(c.end)+'\n'+c.text+'\n\n';
+ }).join('');
+}
+async function revision(text){
+ const r=await currentSession();
+ const cue=r.graphics.find(c=>c.start===r.frames[r.cursor]);
+ check(r.dir&&cue&&text.trim(),'경고 선택 후 문구를 입력하세요.');
+ const rows=r.graphics.map(c=>c===cue?{...cue,text:text.trim()}:c);
+ const data=serialize(rows,r.tb);
+ const file=await r.dir.createFile('Revision-'+Date.now()+'.srt',{overwrite:false});
+ await file.write(data);
+ check(await file.read()===data,'SRT mismatch');
+ check(await currentSession()===r,'Session changed');
+ check(await r.p.importFiles([file.nativePath],true,await r.p.getRootItem(),false),'SRT import failed');
+ r.graphics=rows;
+ document.getElementById('cue').textContent=text.trim();
+ return file.name+' · '+rows.length+' cues imported';
+}
+document.getElementById('revise').onclick=async()=>{
+ if(running)return;
+ running=true;
+ const log=document.getElementById('log');
+ try{log.textContent=await revision(document.getElementById('correction').value);}
+ catch(e){log.textContent=String(e);}
+ finally{running=false;}
+};

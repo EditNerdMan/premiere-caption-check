@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Director Studio 4 · 방송 제작용 macOS 앱 시험판](../director/DIRECTOR4.md)
+
 [Director Studio 3 · 방송 용어 교정, PDF 가이드, 음향 및 편집 그래픽 시험](../director/DIRECTOR3.md)
 
 [Director Studio 2.0 · 연출 학습, 피사체 보호 및 Premiere 검수 탐색](../director/DIRECTOR2.md)

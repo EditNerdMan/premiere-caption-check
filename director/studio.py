@@ -25,6 +25,7 @@ import direction
 import editorial
 import localfonts
 import personal
+import production
 import title_runs
 
 HERE = Path(__file__).resolve().parent
@@ -290,6 +291,19 @@ def paint(row, p, design, color, W, H, factor=1):
         )
     else:
         pen.rounded_rectangle((0, h - size * 0.09, w - 1, h - 1), 2, fill=color)
+    layers = p.get("layers", {})
+    if layers and design != 2:
+        offset = round(size * layers["shadow"])
+        pen.multiline_text(
+            (pad - x + offset, (h - b + y) // 2 - y + offset),
+            txt,
+            font=font,
+            spacing=gap,
+            align="center",
+            fill=dark,
+            stroke_width=offset,
+            stroke_fill=dark,
+        )
     pen.multiline_text(
         (pad - x, (h - b + y) // 2 - y),
         txt,
@@ -297,7 +311,11 @@ def paint(row, p, design, color, W, H, factor=1):
         spacing=gap,
         align="center",
         fill=dark if design == 2 else color if bold and design == 1 else "white",
-        stroke_width=round(size * 0.075) if design == 3 else 0,
+        stroke_width=round(size * 0.075)
+        if design == 3
+        else round(size * layers.get("outline", 0))
+        if design != 2
+        else 0,
         stroke_fill=dark,
     )
     return plate
@@ -311,7 +329,7 @@ def place(row, plate, W, H, p, samples, fps, exclude):
         for s in samples
         if row["start"] / fps - margin <= s["t"] < row["end"] / fps + 0.11
     ]
-    p = personal.tune(p, row)
+    p = production.style(personal.tune(p, row), int(row.get("design") or 1))
     if p.get("brief"):
         p = editorial.template(p, row, int(row.get("design") or 1))
     zones = (
@@ -657,7 +675,7 @@ def render(out, rows, p, rate, W, H, total, opts):
         )
         if design not in (1, 2, 3, 4, 5):
             raise ValueError("Invalid design")
-        tuned = personal.tune(p, row)
+        tuned = production.style(personal.tune(p, row), design)
         if not opts.page:
             tuned = editorial.template(tuned, row, design)
         page = opts.page
@@ -833,6 +851,7 @@ def main():
     parser.add_argument("--edit", type=Path)
     parser.add_argument("--fx", type=Path)
     parser.add_argument("--voice", type=Path)
+    parser.add_argument("--relisten", action="store_true")
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
     parser.add_argument("--library", type=Path)
@@ -967,6 +986,7 @@ def main():
         words = transcribe(out / "program.wav", opts.model)
         dump(out / "words.json", words)
         rows = timeline(words, float(rate), total)
+        dump(out / "precision.json", production.refine(rows, words, float(rate), total))
     if opts.terms:
         book = read(opts.terms)
         if isinstance(book, dict) and book.get("version") == 3:
@@ -976,6 +996,10 @@ def main():
     if not rows:
         raise ValueError("No speech cues")
     finish(out, rows, p, rate, total, opts)
+    if not opts.edit and opts.relisten:
+        import relisten
+
+        relisten.run(out, opts.model)
     if not opts.edit and opts.draft_model and read(out / "suggestions.json"):
         import sys
 
@@ -1044,6 +1068,9 @@ def finish(out, rows, p, rate, total, opts):
             )
             editorial.landmarks(env, events)
             editorial.proposals(suggestions, events)
+            if p.get("show"):
+                production.propose(suggestions, p, p.get("votes", {}))
+                production.shortlist(events, p)
             dump(out / "intent.json", events)
         dump(out / "suggestions.json", suggestions)
         (out / "situations.srt").write_text(
@@ -1082,7 +1109,7 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 3,
+            "director": 4,
             "graphics": [
                 {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
             ],
