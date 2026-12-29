@@ -1,8 +1,21 @@
-# Caption Studio 26 · UXP preview 0.3.1
+# Caption Studio 26 · UXP preview 0.4.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.3.1.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.4.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Korean dialogue review · 0.4
+
+1. Load [sample SRT](../examples/studio26-ko.srt), then **Terms** → [sample TSV](../examples/studio26-terms.tsv) → **Korean**. **Flag ›** cycles through candidates and warnings. The preview shows original and proposed endings and dialogue. **Pick** toggles an edit. Running a new analysis resets picks.
+2. **Save SRT** → select a private output folder → **Confirm**. In Korean mode, this works without connecting a sequence. It saves an input backup and a UTF-8 edit with the same cue times, including existing overlaps. Review decisions and picks are separate. **Bin + marks** still requires a connected sequence and rejects unsafe timing.
+3. **Batch** scans up to 100 selected SRT files sequentially, showing totals only. It counts every file selected, including alternate cuts. Failed files are excluded from cue totals. No batch writes. Use UTF-8, up to 10,000 cues and 2 million text characters per file.
+4. Terms are optional and kept in memory. One phrase per line protects that spelling. A source, tab and replacement suggest a literal substitution, including within longer words. Longest match first, up to 200 entries. A blank dictionary clears the list. Use a local private file.
+
+Suggestions use targeted Korean spelling and spacing rules plus balanced line breaks. Existing line breaks are kept. Review flags include more than 12 characters/s, lines over 26 characters and repeated words. Thresholds are review defaults. Inspect speaker turns and timing against the audio. No transcription or automatic retiming. Formatted or multi-speaker lines may be skipped.
+
+**Field check** · Premiere 26.0.2 on macOS matched the local engine on 13 distinct files including alternate edits and transcript drafts. 3,028 cues yielded 201 candidate cues, with 195 wraps and 7 spelling/spacing hits including one shared cue. These counts measure workload, not correction accuracy.
+
+### Sequence review
 
 1. Save a test project with a nonempty active sequence. **Connect** captures the project and sequence IDs, track counts, timeline duration, frame rate and return position. **Demo** has cues at 1.0 and 2.8 seconds. Select Next, then Go. At 25 fps the second cue lands on frame 70. Return restores the captured position.
 2. Open a UTF-8 SRT (12 characters/s check), Caption Review team or unresolved TXT, or Caption Translate QC full or requests TXT. Use the current web report format, not private work JSON. Review uses the revised start, falling back to the original on deletion. Translation checks use the group start. All times are elapsed from sequence start. Check sync before marking. A different sequence, duration or track count requires reconnecting. Same-length edits cannot be detected reliably.
@@ -27,13 +40,24 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.3.1.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.4.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.4 말자막 교정
+
+1. [가상 예제 SRT](../examples/studio26-ko.srt)를 열고 **사전**에서 [예제 TSV](../examples/studio26-terms.tsv)를 선택한 뒤 **말자막**을 누릅니다. **후보 ›**로 교정안과 경고를 순회하고 전후 문구를 비교해 **선택**합니다. 새 분석을 실행하면 선택은 초기화됩니다.
+2. **SRT 저장 → 출력 폴더 선택 → 실행**으로 백업과 수정본을 만듭니다. 말자막 모드는 시퀀스에 연결하지 않아도 됩니다. 원래 겹침을 포함해 모든 자막의 시작과 종료를 보존합니다. **빈 + 마커**는 시퀀스 연결과 시간 검사를 거칩니다.
+3. **일괄 검사**는 한 번에 SRT 최대 100개를 순서대로 읽어 통계만 표시합니다. 편집본별로 집계하며 실패한 파일의 항목은 합계에서 제외합니다. 파일당 UTF-8, 1만 건과 200만 문자 이내를 지원합니다.
+4. 사전은 한 줄에 보호어 하나 또는 원문과 교정어를 탭으로 구분해 최대 200개까지 작성합니다. 긴 표현이 우선이며 단어 일부에도 적용될 수 있습니다. 빈 파일을 불러오면 초기화됩니다. 개인 사전은 로컬에서만 사용하세요.
+
+일부 표기·띄어쓰기와 한 줄 자막의 분절을 제안합니다. 초당 12자 초과, 한 줄 26자 초과, 같은 말의 반복은 검토 신호입니다. 발화 의미와 화자, 노출 시간은 직접 확인하세요. 음성 전사와 시간 자동 변경은 하지 않습니다.
+
+macOS Premiere 26.0.2에서 편집본·전사 초안을 포함한 서로 다른 13개 파일을 검사했습니다. 3,028건 중 수정 후보는 201건입니다. 표기 7건과 줄바꿈 195건 중 1건이 중복됩니다. 이 수치는 교정 정확도를 뜻하지 않습니다.
 
 ### v0.3.1 자막 선택 수정
 

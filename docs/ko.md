@@ -1,6 +1,6 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
-[Premiere Pro 26.x 전용 Caption Studio 26 v0.3.1 · 자막 선택 수정과 캡션 배치 대조](studio26.md)
+[Premiere Pro 26.x 전용 Caption Studio 26 v0.4 · 한국어 말자막 교정, 사용자 사전, SRT 일괄 검사](studio26.md)
 
 **[설치 없이 SRT 검사](https://editnerdman.github.io/caption-tools/check.html)** · **[두 자막 파일 비교](https://editnerdman.github.io/caption-tools/check.html#diff)** · **[Premiere 27.0 이상용 Caption Check 내려받기](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
