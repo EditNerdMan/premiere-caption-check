@@ -16,6 +16,8 @@ async function navigate(step){
   check(Math.round(Number((await r.s.getPlayerPosition()).ticks)/r.tb)===frame,'Seek failed');
   r.cursor=index;
   document.getElementById('review').textContent=(index+1)+' / '+n+' · '+frame+' f';
+  const cue=r.graphics.find(c=>c.start===frame);
+  document.getElementById('cue').textContent=cue?cue.text:'';
   return frame;
 }
 for(const [id,step] of [['prev',-1],['next',1]]){
@@ -81,7 +83,7 @@ async function assemble(p,paths,meta,emit){
     await emit(names[i]+' '+end.toFixed(2));
     check(Number((await clip.getStartTime()).ticks)===0&&Math.abs(end-meta.frames)<2,'Sync '+i);
   }
-  reviewSession={p,s,frames:meta.flags||[],cursor:-1,tb};
+  reviewSession={p,s,frames:meta.flags||[],cursor:-1,tb,graphics:meta.graphics||[],srt:null};
   document.getElementById('review').textContent='검토 '+reviewSession.frames.length+'개 · 효과음 '+(meta.sounds||0)+'개';
   await emit('Verified • '+meta.frames+' frames');
   return s;
@@ -98,7 +100,94 @@ document.getElementById('assemble').onclick=async()=>{
     const files=await dir.getEntries();
     const get=n=>files.find(f=>f.isFile&&f.name===n);
     check(names.concat('ready.json').every(get),'Choose a completed Director folder');
+    reviewSession=null;
     await assemble(await pp.Project.getActiveProject(),names.map(n=>get(n).nativePath),JSON.parse(await get('ready.json').read()),emit);
+    reviewSession.srt=get('captions.srt')?.nativePath;
   }catch(e){await emit(String(e));}
   finally{running=false;}
 };
+
+async function currentSession(){
+ const r=reviewSession,p=await pp.Project.getActiveProject();
+ check(r&&p&&p.path===r.p.path,'먼저 결과 폴더를 조립하세요.');
+ const active=await p.getActiveSequence();
+ check(active&&String(active.guid)===String(r.s.guid)&&active.name===r.s.name,'조립한 시퀀스를 선택하세요.');
+ return r;
+}
+async function importCaptions(){
+ const r=await currentSession();
+ check(r.srt&&!r.imported,'SRT 없음 또는 이미 가져온 파일');
+ check(await r.p.importFiles([r.srt],true,await r.p.getRootItem(),false),'SRT import failed');
+ r.imported=true;
+ return 'SRT imported · 프로젝트에서 시퀀스 시작점으로 드래그하세요.';
+}
+async function placeGraphic(path){
+ const r=await currentSession();
+ const cue=r.graphics.find(x=>x.start===r.frames[r.cursor]);
+ check(cue&&typeof cue.text==='string'&&Number.isInteger(cue.end)&&cue.end>cue.start,'이전 또는 다음 경고로 자막을 선택하세요.');
+ check(!r.tried,'시험 시퀀스를 이미 만들었습니다.');
+ r.tried=true;
+ const root=await r.p.getRootItem(),v=await r.s.getVideoTrack(0);
+ const clip=Array.from(await v.getTrackItems(pp.Constants.TrackItemType.CLIP,false))[0];
+ const media=pp.ClipProjectItem.cast(await clip.getProjectItem());
+ const s=await r.p.createSequenceFromMedia('Graphic proof '+Date.now(),[media],root);
+ check(s,'New sequence failed');
+ await r.p.openSequence(s);await r.p.setActiveSequence(s);
+ const editor=await pp.SequenceEditor.getEditor(s);
+ const tick=f=>pp.TickTime.createWithTicks(String(f*r.tb));
+ const inserted=Array.from(await editor.insertMogrtFromPath(path,tick(cue.start),1,0));
+ check(inserted.length,'MOGRT insertion failed');
+ const track=await s.getVideoTrack(1);
+ const clips=Array.from(await track.getTrackItems(pp.Constants.TrackItemType.CLIP,false));
+ check(clips.length===1,'Check template video track');
+ const item=clips[0];
+ const write=action=>{
+   let ok=false;
+   r.p.lockedAccess(()=>{ok=r.p.executeTransaction(tr=>{tr.addAction(action());},'Director · Graphic');});
+   check(ok,'Edit failed');
+ };
+ try{write(()=>item.createSetEndAction(tick(cue.end)));}catch(_){/* preserve media with native duration */}
+ await s.setPlayerPosition(tick(cue.start));
+ const start=Number((await item.getStartTime()).ticks)/r.tb;
+ const end=Number((await item.getEndTime()).ticks)/r.tb;
+ check(Math.abs(start-cue.start)<1,'Check start');
+ const durationOK=Math.abs(end-cue.end)<1;
+ let updated=false;
+ const chain=await item.getComponentChain();
+ for(let i=0;i<await chain.getComponentCount()&&!updated;i++){
+  const co=await chain.getComponentAtIndex(i);
+  for(let j=0;j<await co.getParamCount()&&!updated;j++){
+   const param=await co.getParam(j);
+   if(!/^(caption|source text|text|소스 텍스트|자막)$/i.test(param.displayName))continue;
+   try{
+    const old=(await param.getStartValue()).value;
+    if(typeof old!=='string')continue;
+    let value=cue.text;
+    if(old.trim().startsWith('{')){
+     const obj=JSON.parse(old);
+     if(typeof obj.textEditValue!=='string')continue;
+     obj.textEditValue=cue.text;value=JSON.stringify(obj);
+    }
+    write(()=>param.createSetValueAction(param.createKeyframe(value),true));
+    const read=(await param.getStartValue()).value;
+    updated=read===value;
+   }catch(_){/* Some 26.x text parameters are read-only. */}
+  }
+ }
+ return 'MOGRT '+start+'–'+end+(durationOK?' · duration verified · ':' · 길이 수정 필요 · ')+(updated?'text verified':'텍스트 직접 입력 필요');
+}
+for(const id of ['srt','graphic']){
+ document.getElementById(id).onclick=async()=>{
+  if(running)return;
+  running=true;
+  const status=document.getElementById('log');
+  try{
+   if(id==='srt')status.textContent=await importCaptions();
+   else{
+    const f=await fs.getFileForOpening({types:['mogrt']});
+    if(f)status.textContent=await placeGraphic(f.nativePath);
+   }
+  }catch(e){status.textContent=String(e);}
+  finally{running=false;}
+ };
+}

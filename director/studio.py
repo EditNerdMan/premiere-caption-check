@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw
 
 import direction
+import editorial
 import localfonts
 import personal
 import title_runs
@@ -311,6 +312,8 @@ def place(row, plate, W, H, p, samples, fps, exclude):
         if row["start"] / fps - margin <= s["t"] < row["end"] / fps + 0.11
     ]
     p = personal.tune(p, row)
+    if p.get("brief"):
+        p = editorial.template(p, row, int(row.get("design") or 1))
     zones = (
         [(b, 0.035, 6) for s in targets for b in s["faces"]]
         + [(b, 0.012, 15) for s in targets for b in s.get("animals", [])]
@@ -617,6 +620,9 @@ def webpage(out, rows, fps):
         "decisions": read(out / "intent.json")
         if (out / "intent.json").exists()
         else [],
+        "changes": read(out / "changes.json")
+        if (out / "changes.json").exists()
+        else [],
         "rows": rows,
         "fps": fps,
         "ideas": read(suggestions) if suggestions.exists() else [],
@@ -652,6 +658,8 @@ def render(out, rows, p, rate, W, H, total, opts):
         if design not in (1, 2, 3, 4, 5):
             raise ValueError("Invalid design")
         tuned = personal.tune(p, row)
+        if not opts.page:
+            tuned = editorial.template(tuned, row, design)
         page = opts.page
         if not page and p.get("director") and tuned.get("pages"):
             page = 1 + (design - 1) % len(tuned["pages"])
@@ -861,6 +869,8 @@ def main():
     if opts.pdf and (opts.library or opts.profile):
         book = profile({"cues": [], "hits": [], "start": 0, "end": 6}, opts.pdf)
         p.update(layout=book["layout"], pages=book["pages"])
+    if opts.pdf:
+        p["brief"] = editorial.guide(opts.pdf)
     dump(out / "profile.json", p)
     if p.get("director") and not opts.voice:
         print("Personal profile: effects disabled without a separate speech stem.")
@@ -958,7 +968,11 @@ def main():
         dump(out / "words.json", words)
         rows = timeline(words, float(rate), total)
     if opts.terms:
-        correct(rows, read(opts.terms))
+        book = read(opts.terms)
+        if isinstance(book, dict) and book.get("version") == 3:
+            dump(out / "changes.json", editorial.glossary(rows, book))
+        else:
+            correct(rows, book)
     if not rows:
         raise ValueError("No speech cues")
     finish(out, rows, p, rate, total, opts)
@@ -1017,16 +1031,19 @@ def finish(out, rows, p, rate, total, opts):
                 else beats.cuts(out / "picture.mp4")
             )
             dump(out / "cuts.json", scene)
+            env = beats.envelope(out / "program.wav")
             events = intent.plan(
                 rows,
                 p,
                 read(out / "vision.json"),
-                beats.envelope(out / "program.wav"),
+                env,
                 scene,
                 float(rate),
                 suggestions,
                 bool(opts.approved or opts.design),
             )
+            editorial.landmarks(env, events)
+            editorial.proposals(suggestions, events)
             dump(out / "intent.json", events)
         dump(out / "suggestions.json", suggestions)
         (out / "situations.srt").write_text(
@@ -1065,7 +1082,10 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 2,
+            "director": 3,
+            "graphics": [
+                {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
+            ],
             "flags": [r["start"] for r in rows if r.get("check")],
             "sounds": qc["sounds"],
         },

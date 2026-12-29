@@ -1,8 +1,8 @@
 {
   "manifestVersion": 5,
-  "id": "com.editnerdman.director20",
-  "name": "Director Studio 2",
-  "version": "2.0.0",
+  "id": "com.editnerdman.director30",
+  "name": "Director Studio 3",
+  "version": "3.0.1",
   "main": "index.html",
   "host": {
     "app": "premierepro",
@@ -12,9 +12,9 @@
   "entrypoints": [
     {
       "type": "panel",
-      "id": "director20",
+      "id": "director30",
       "label": {
-        "default": "Director Studio 2"
+        "default": "Director Studio 3"
       },
       "minimumSize": {
         "width": 310,

@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Director Studio 3 · 방송 용어 교정, PDF 가이드, 음향 및 편집 그래픽 시험](../director/DIRECTOR3.md)
+
 [Director Studio 2.0 · 연출 학습, 피사체 보호 및 Premiere 검수 탐색](../director/DIRECTOR2.md)
 
 [Director 1.1 · 클린본과 종편본, 프로젝트에서 연출 학습하기](../director/LEARNING.md)

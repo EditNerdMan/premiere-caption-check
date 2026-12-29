@@ -1,5 +1,7 @@
 # Director Studio 2 · Broadcast rough cuts
 
+[Director 3 · Editorial tools / 방송 편집 도구](DIRECTOR3.md)
+
 An Apple silicon Mac workflow for Korean programmes. Generate locally, review the proposed treatment and assemble in a disposable Premiere Pro 26.x project. The optional UXP panel uses a separate ID from the original Director Studio 26.
 
 ## Run

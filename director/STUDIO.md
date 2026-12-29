@@ -1,5 +1,7 @@
 # Broadcast Director Studio 1.0 · local rough cut
 
+[Director 3 · Editorial tools / 방송 편집 도구](DIRECTOR3.md)
+
 [Director 2.0 · Intent and review / 연출 학습 및 검수](DIRECTOR2.md)
 
 [1.1 · Paired learning / 맞춤 연출 학습](LEARNING.md)

@@ -3,5 +3,5 @@ const statusLine=document.getElementById('log');
 try{
   statusLine.textContent='Loading…';
   require('./engine.js');
-  statusLine.textContent='Director 2 • V1/V2 + A1/A2';
+  statusLine.textContent='Director 3 • V1/V2 + A1/A2';
 }catch(e){statusLine.textContent=String(e)+' '+e.stack;}
