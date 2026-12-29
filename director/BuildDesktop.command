@@ -1,18 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-app="Director Studio 5.app/Contents"
+app="Director Studio 6.app/Contents"
 mkdir -p "$app/MacOS"
 swiftc -module-cache-path "${SWIFT_MODULECACHE_PATH:-$TMPDIR/director-modules}" -O -parse-as-library Desktop.swift -o "$app/MacOS/DirectorStudio"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.editnerdman.director5desktop</string>
-<key>CFBundleName</key><string>Director Studio 5</string>
+<key>CFBundleIdentifier</key><string>com.editnerdman.director6desktop</string>
+<key>CFBundleName</key><string>Director Studio 6</string>
 <key>CFBundleExecutable</key><string>DirectorStudio</string>
-<key>CFBundleVersion</key><string>5.0.0</string>
+<key>CFBundleVersion</key><string>6.0.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-codesign --force --sign - "Director Studio 5.app"
+codesign --force --sign - "Director Studio 6.app"

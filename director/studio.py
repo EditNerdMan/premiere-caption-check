@@ -1130,6 +1130,12 @@ def finish(out, rows, p, rate, total, opts):
         getattr(opts, "genre", "variety"),
     )
     verify(out, total, rows)
+    import desk
+
+    desk.export(out)
+    import treatment
+
+    treatment.export(out)
 
 
 def verify(out, total, rows):
@@ -1157,7 +1163,7 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 5,
+            "director": 6,
             "graphics": [
                 {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
             ],

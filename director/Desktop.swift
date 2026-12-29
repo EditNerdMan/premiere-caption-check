@@ -163,7 +163,7 @@ struct Studio: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  05").font(.title2.bold())
+                Text("DIRECTOR  /  06 RC").font(.title2.bold())
                 Spacer()
                 Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
                 Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
@@ -190,7 +190,8 @@ struct Studio: View {
                     Button("새 작업 · 저장 위치 선택"){start()}.buttonStyle(.borderedProminent).disabled(input.isEmpty || (Double(length) ?? 0)<=0)
                     Divider()
                     Text("02   작가 · 음향감독").font(.headline)
-                    HStack{Button("AI 원고"){writeScript()};Button("결과 폴더"){NSWorkspace.shared.open(URL(fileURLWithPath:package))}}.disabled(package.isEmpty)
+                    HStack{Button("구성안"){NSWorkspace.shared.open(URL(fileURLWithPath:package).appendingPathComponent("desk.txt"))};Button("AI 원고"){writeScript()};Button("결과 폴더"){NSWorkspace.shared.open(URL(fileURLWithPath:package))}}.disabled(package.isEmpty)
+                    Button("자료 대조 · 출처 JSON 선택"){if let file=choose(){task(["desk.py",package,file]){_ in status="자료 대조 완료 · checked.json 확인"}}}.disabled(package.isEmpty)
                     Button("승인 큐시트로 효과음 출력"){renderSound()}.disabled(package.isEmpty || fx.isEmpty)
                     Text("03   검수 시간").font(.headline)
                     HStack{Text(String(format:"%02d:%02d",seconds/60,seconds%60)).monospacedDigit();Button(recording ? "일시정지":"기록 시작"){recording.toggle()}.disabled(rows.isEmpty)}
@@ -200,11 +201,12 @@ struct Studio: View {
                 VStack(alignment:.leading){
                     ReviewMovie(player:player).aspectRatio(16/9,contentMode:.fit).background(.black)
                     HStack{TextField("자막 검색",text:$query);Toggle("경고만",isOn:$flagOnly);Text("\(filtered.count) / \(rows.count)").monospacedDigit()}
-                    List(filtered,selection:$selected){c in
+                    ScrollView { LazyVStack(alignment:.leading,spacing:3){ ForEach(filtered){c in
+                        Button{selected=c.id; player.seek(to:CMTime(seconds:c.seconds,preferredTimescale:30000),toleranceBefore:.zero,toleranceAfter:.zero)} label:{
                         HStack{Text(String(format:"%02d:%02d",Int(c.seconds)/60,Int(c.seconds)%60)).monospacedDigit().foregroundStyle(c.flag ? Color.orange : Color.mint);Text(c.speaker ?? "").foregroundStyle(.secondary);Text(c.text).lineLimit(1)}
-                    }.onChange(of:selected){id in
-                        if let cue=rows.first(where:{$0.id==id}){player.seek(to:CMTime(seconds:cue.seconds,preferredTimescale:30000),toleranceBefore:.zero,toleranceAfter:.zero)}
-                    }
+                        .padding(4).frame(maxWidth:.infinity,alignment:.leading).background(selected==c.id ? Color.mint.opacity(0.18):Color.clear).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }}}
                     if let i=rows.firstIndex(where:{$0.id==selected}){
                         HStack{
                             Text(rows[i].speaker ?? "미확인")
@@ -237,7 +239,7 @@ struct Studio: View {
         let app=NSApplication.shared
         app.setActivationPolicy(.regular)
         let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:945),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Director Studio 5"
+        window.title="Director Studio 6"
         window.contentView=NSHostingView(rootView:Studio())
         let x=ProcessInfo.processInfo.environment["DIRECTOR_DISPLAY_X"].flatMap{Double($0)}
         if let screen=NSScreen.screens.first(where:{s in x.map{abs(s.frame.minX-$0)<1} ?? s.frame.contains(NSEvent.mouseLocation)}) {

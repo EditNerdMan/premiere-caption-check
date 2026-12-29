@@ -1,5 +1,7 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
+[Director Studio 6 RC1 · Evaluation / 방송 구성안·자료 대조·음량 검수](director/DIRECTOR6.md)
+
 [Director Studio 5 · Rough cut to script, mix and Premiere 27](director/DIRECTOR5.md)
 
 [Director Studio 4 · macOS desktop preview](director/DIRECTOR4.md)

@@ -12,6 +12,9 @@ def train(rows, show, examples=()):
     if not show.strip() or not rows or any(len(ep) < 10 for ep in rows):
         raise ValueError("Provide a named programme with matched graphics")
     profile = learn.fit(rows)
+    import treatment
+
+    profile["geometry"] = treatment.learn(rows)
     profile["intent"] = intent.fit(rows)
     profile["show"] = show
     style = {}

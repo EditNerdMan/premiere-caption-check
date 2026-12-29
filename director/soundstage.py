@@ -201,8 +201,12 @@ def prepare(folder, source, start, movieSeconds):
         "aac",
         "-b:a",
         "256k",
-        folder / "monitor.mp4",
+        folder / "monitor.pending.mp4",
     )
+    (folder / "monitor.pending.mp4").rename(folder / "monitor.mp4")
+    import level
+
+    level.export(folder)
 
 
 def approved(folder, bank, cuefile, out):

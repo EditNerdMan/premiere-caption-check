@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Director Studio 6 RC1 · Evaluation / 방송 구성안·자료 대조·음량 검수](../director/DIRECTOR6.md)
+
 [Director Studio 5 · 가편본 작가·음향 검수와 Premiere 27](../director/DIRECTOR5.md)
 
 [Director Studio 4 · 방송 제작용 macOS 앱 시험판](../director/DIRECTOR4.md)
