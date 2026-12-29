@@ -9,7 +9,7 @@ const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
 const {modes,context,dictionary,speech,summary,textEdits,batch}=require('./speech.js');
 let model=null;
-const {trainPatterns,patternPlan,learnTerms,referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
+const {dialoguePlan,readStyle,saveStyle,trainPatterns,patternPlan,learnTerms,referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
 let mode=modes[0];
 let refText=null;
 let qcText='',qcName='',qc=null,policy=presets[0],cursor=-1,undo=null;
@@ -28,6 +28,11 @@ function render(){
   el('mode').textContent=({keep:t('줄 유지','Keep lines'),talk:t('대화형','Dialogue'),wrap:t('길이 기준','Length')})[mode];
   el('context').disabled=!plan||!plan.mode;
   el('learn').disabled=!refText;
+  el('dialogue').textContent=t('문맥 교정','Dialogue QC');
+  el('saveStyle').textContent=t('성향 저장','Save style');
+  el('readStyle').textContent=t('성향 열기','Load style');
+  el('dialogue').disabled=!model||!input;
+  el('saveStyle').disabled=!model||!model.counts.length;
   el('train').disabled=!refText;
   el('predict').disabled=!model||!input;
   el('forget').disabled=!model;
@@ -47,7 +52,8 @@ function render(){
   const item=plan&&plan.items[i];
   if(item&&item.pattern){
     const p=item.pattern;
-    el('item').textContent+='\n'+p.n+'/'+p.total+' · '+(p.safe?t('개별 선택','Pick one'):t('검토만','Check only'))+' · '+p.from+' → '+(p.to||t('삭제','omit'));
+    if(p.kind==='context')el('item').textContent+='\n'+t('원음 확인 ','Listen ')+p.gap+' ms · '+p.n+'/'+p.total;
+    else el('item').textContent+='\n'+p.n+'/'+p.total+' · '+(p.safe?t('개별 선택','Pick one'):t('검토만','Check only'))+' · '+p.from+' → '+(p.to||t('삭제','omit'));
   }
   el('pick').disabled=!item||!item.changed;
   el('pick').textContent=item&&item.selected?t('선택 해제','Unpick'):t('선택','Pick');
@@ -70,6 +76,7 @@ function bind(id,fn){
       const code=String(e.message);
       if(['changed','project','sequence'].includes(code))link=null;
       const hint={
+        style:t('문맥 성향 JSON을 확인하세요','Check context profile JSON'),
         profile:t('기준 JSON 형식을 확인하세요','Check rules JSON'),
         qc:t('납품 SRT를 먼저 여세요','Choose QC SRT first'),
         dictionary:t('사전은 한 줄에 보호어 또는 원문 탭 교정어','One term or source, tab, correction per line'),
@@ -241,7 +248,7 @@ bind('mode',()=>{
 });
 function switchMode(){
   mode=modes[(modes.indexOf(mode)+1)%modes.length];
-  if(plan&&plan.mode)plan=plan.patterns?patternPlan(input,model,terms,mode):speech(input,terms,mode);
+  if(plan&&plan.mode)plan=plan.dialogue?dialoguePlan(input,model,terms,mode):plan.patterns?patternPlan(input,model,terms,mode):speech(input,terms,mode);
   if(qc)qc=audit(qcText,policy,refText,terms,mode);
   undo=null;cursor=-1;
   say(t('분절 기준 변경 · 시간 유지','Line policy changed · times preserved'));
@@ -256,9 +263,9 @@ bind('train',()=>{
   if(plan&&plan.patterns)return say(t('먼저 학습 지우기','Clear rules first'));
   const next=trainPatterns([[qcText,refText]]);
   const s=next.stats;
-  model=next.rules.length?next:null;
+  model=next.rules.length||next.counts.length?next:null;
   say(t('대조 ','Pairs ')+s.paired+t(' · 삭제/추가/교체/공백 ',' · Cut/add/swap/space ')+
-    [s.cut,s.insert,s.replace,s.space].join('/')+t(' · 세션 규칙 ',' · Session rules ')+next.rules.length);
+    [s.cut,s.insert,s.replace,s.space].join('/')+t(' · 세션 규칙 ',' · Session rules ')+next.rules.length+t(' · 문맥 통계 ',' · Edge counts ')+next.counts.length);
 });
 bind('forget',()=>{
   model=null;
@@ -266,10 +273,24 @@ bind('forget',()=>{
   if(plan&&plan.patterns)plan=null;
   say(t('패턴 및 패턴 선택 삭제','Rules and pattern picks cleared'));
 });
-bind('predict',()=>{
+bind('saveStyle',async()=>{
+  if(!model||!model.counts.length)throw Error('style');
+  const style=saveStyle(model),folder=await fs.getFolder();
+  if(!folder)return;
+  armed={style,folder};
+  say(t('응답어 통계만 저장 · 실행 ','Save edge counts only · Confirm ')+folder.name);
+});
+bind('readStyle',async()=>{
+  if(plan&&plan.patterns)return say(t('먼저 학습 지우기','Clear rules first'));
+  const f=await fs.getFileForOpening({types:['json']});
+  if(!f)return;
+  model=readStyle(await f.read());
+  say(t('성향 교체 · 통계 ','Style replaced · counts ')+model.counts.length);
+});
+for(const key of ['predict','dialogue'])bind(key,()=>{
   if(!model)throw Error('qc');
   if(plan&&plan.items.some(x=>x.selected))return say(t('기존 선택을 먼저 저장하고 SRT를 다시 여세요','Save picks and reopen SRT first'));
-  plan=patternPlan(input,model,terms,mode);
+  plan=key==='dialogue'?dialoguePlan(input,model,terms,mode):patternPlan(input,model,terms,mode);
   undo=null;
   i=Math.max(0,plan.items.findIndex(x=>x.pattern));
   const found=plan.items.filter(x=>x.pattern);
@@ -356,6 +377,12 @@ for(const id of ['exportPair','stage'])bind(id,async()=>{
 bind('confirm',async action=>{
   if(!action)return;
   if(action.switchMode)return switchMode();
+  if(action.style){
+    const file=await action.folder.createFile('Context-'+Date.now()+'.json',{overwrite:false});
+    await file.write(action.style);
+    if(await file.read()!==action.style)throw Error('verify');
+    return say(t('성향 저장 완료','Style saved'));
+  }
   if(action.pairs){
     const f=await action.folder.createFile('Terms-'+Date.now()+'.tsv',{overwrite:false});
     const value=action.pairs.map(pair=>pair.join('\t')).join('\n')+'\n';

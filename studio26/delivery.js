@@ -150,7 +150,7 @@ const simple=s=>/^[가-힣A-Za-z0-9]+(?: [가-힣A-Za-z0-9]+){0,2}$/.test(s)&&s.
 const risky=s=>/[0-9]|^(안|못|아니|없|않)| (안|못|아니|없|않)|않|없|말아|말자|금지|불가|절대/.test(s);
 const plain=s=>s.length<=180&&!/[\n<>\[\]{}@/:]|  |^[-–—]|www\./.test(s);
 function trainPatterns(pairs){
-  const samples=[],seen=new Set(),pool=new Map();
+  const history=[],samples=[],seen=new Set(),pool=new Map();
   const stats={cut:0,insert:0,replace:0,space:0,paired:0};
   for(const [source,reference] of pairs){
     const rows=compare(source,reference,[],true).items;
@@ -162,6 +162,8 @@ function trainPatterns(pairs){
       if(seen.has(id))continue;
       seen.add(id);stats.paired++;
       if(plain(x))samples.push(x);
+      const prefix=(x.match(/^[^\n/]{1,20} \/ /)||[''])[0];
+      if(y.startsWith(prefix)&&plain(x.slice(prefix.length)))history.push([x.slice(prefix.length),y.slice(prefix.length)]);
       if(x===y)continue;
       const r=spanChange(x,y);
       stats[r.kind]++;
@@ -181,7 +183,7 @@ function trainPatterns(pairs){
     rules.push({...r,total:hits.length,safe});
     if(rules.length>=100)break;
   }
-  return {rules,stats};
+  return {rules,stats,counts:edgeCounts(history)};
 }
 function patternPlan(text,model,terms=[],mode='keep'){
   const plan=speech(text,terms,mode);
@@ -202,3 +204,79 @@ function patternPlan(text,model,terms=[],mode='keep'){
 }
 module.exports.trainPatterns=trainPatterns;
 module.exports.patternPlan=patternPlan;
+
+// Only aggregate evidence for this closed vocabulary leaves the session.
+const particles=['네','어','음','아','뭐','이제','사실','약간','그렇죠'];
+function edgeCounts(samples){
+  const counts=[];
+  for(const word of particles)for(const edge of ['start','end']){
+    let n=0,total=0;
+    for(const [x,y] of samples){
+      const rest=trimEdge(x,word,edge);
+      if(!rest)continue;
+      total++;
+      if(rest===y)n++;
+    }
+    if(n)counts.push({word,edge,n,total});
+  }
+  return counts;
+}
+function trimEdge(x,word,edge){
+  if(edge==='start'&&x.startsWith(word+' '))return x.slice(word.length+1);
+  if(edge==='end'&&x.endsWith(' '+word))return x.slice(0,-word.length-1);
+  return '';
+}
+function readStyle(raw){
+  if(typeof raw!=='string'||raw.length>4096)throw Error('style');
+  let data;
+  try{data=JSON.parse(raw);}catch(e){throw Error('style');}
+  if(!data||data.format!=='caption-context-1'||!Array.isArray(data.counts)||
+     !data.counts.length||data.counts.length>particles.length*2)throw Error('style');
+  const seen=new Set();
+  const counts=data.counts.map(v=>{
+    if(!v||!particles.includes(v.word)||!['start','end'].includes(v.edge)||
+      !Number.isInteger(v.n)||!Number.isInteger(v.total)||v.n<1||v.total<v.n||
+      v.total>1000000||seen.has(v.word+v.edge))throw Error('style');
+    seen.add(v.word+v.edge);
+    return {word:v.word,edge:v.edge,n:v.n,total:v.total};
+  });
+  return {counts,rules:[]};
+}
+function saveStyle(model){
+  const raw=JSON.stringify({format:'caption-context-1',counts:model.counts});
+  const {counts}=readStyle(raw);
+  return JSON.stringify({format:'caption-context-1',counts},null,2);
+}
+function dialoguePlan(text,model,terms=[],mode='keep'){
+  const plan=patternPlan(text,model,terms,mode);
+  plan.dialogue=true;
+  for(const [i,row] of plan.items.entries()){
+    const x=row.a.body.slice(row.speaker.length);
+    if(row.changed||!plain(x)||row.flags.includes('protected')||risky(x)||
+      /[?!“”"'‘’]/.test(x)||terms.some(pair=>pair.some(w=>x.includes(w))))continue;
+    const hits=[];
+    for(const r of model.counts||[]){
+      if(r.n<2||r.n*2<r.total)continue;
+      const rest=trimEdge(x,r.word,r.edge);
+      if(!rest||rest.length<6||!rest.includes(' ')||rest.split(' ').includes(r.word))continue;
+      const j=r.edge==='start'?i-1:i+1,other=plan.items[j];
+      if(!other||other.speaker!==row.speaker||other.flags.includes('protected'))continue;
+      const gap=j<i?row.a.ms-other.a.end:other.a.ms-row.a.end;
+      if(gap<0||gap>1200||/[?？]$/.test(other.a.body))continue;
+      // A leading 네 can be possessive. Require a comma-free response on the
+      // adjoining cue before offering this ambiguous cut.
+      if(r.edge==='start'&&r.word==='네'&&!/(^| )네$/.test(other.a.body))continue;
+      if(r.edge==='start'&&r.word==='뭐')continue;
+      hits.push({r,rest,gap});
+    }
+    if(hits.length!==1)continue;
+    const {r,rest,gap}=hits[0];
+    if(row.pattern&&row.pattern.from!==r.word)continue;
+    row.pattern={from:r.word,to:'',kind:'context',edge:r.edge,gap,n:r.n,total:r.total,safe:false};
+    if(!row.flags.includes('pattern'))row.flags.push('pattern');
+    row.b.body=row.speaker+rest;
+    row.changed=true;
+  }
+  return plan;
+}
+Object.assign(module.exports,{dialoguePlan,readStyle,saveStyle});

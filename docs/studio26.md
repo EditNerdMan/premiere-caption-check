@@ -1,8 +1,18 @@
-# Caption Studio 26 · UXP preview 0.7.0
+# Caption Studio 26 · UXP preview 0.8.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.7.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.8.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Dialogue QC · 0.8 preview
+
+1. Open [draft](../examples/context-draft.srt) with **QC SRT**, then [reference](../examples/context-final.srt) with **Reference**. Press **Learn**. Open [a new SRT](../examples/context-new.srt) with **SRT / Review / QC TXT**, then choose **Dialogue QC**.
+2. Listen before accepting any omission. **Context** shows adjacent cues. Check the gap in milliseconds and past omissions / observations. Use **Pick → Save SRT → Confirm** for a backup and revised file. Expand or scroll the panel to reach Confirm. Nothing is picked automatically and bulk selection is disabled.
+3. **Save style → Confirm** writes only aggregate counts for a fixed list of Korean words at the start or end. **Clear rules → Load style → Dialogue QC** restores these counts. Loading replaces session rules. General pattern rules, speakers and full sentences are excluded. A zero Patterns badge refers to general rules only.
+
+The tool considers a cut after two matching omissions and at least 50% support. It requires a matching speaker prefix on the relevant side and a gap of 0–1,200 ms. Two missing prefixes can match. It skips several risky forms including digits and common negations. This is a limited heuristic. Check names, meaning and speaker identity yourself.
+
+**Evidence.** On Premiere 26.0.2 for Mac the synthetic example produced one selectable cut, verified backup and SRT output, and a repeatable profile round trip. Separately, offline testing with one training episode and six held-out episodes found no new contextual cuts. Both versions predicted 0 of 35 changes, with 8 unwanted suggestions across 4,888 unchanged cues. Four episodes tested preservation only. This preview has no demonstrated accuracy gain.
 
 ### Learn recurring edits · 0.7 preview
 
@@ -75,13 +85,23 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.7.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.8.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.8 문맥 교정 시험판
+
+1. **납품 SRT**에서 [가상 초안](../examples/context-draft.srt), **기준본 대조**에서 [확정본](../examples/context-final.srt)을 열고 **패턴 학습**을 누릅니다. **SRT / Review / QC TXT**에서 [새 예제](../examples/context-new.srt)를 열고 **문맥 교정**을 누릅니다.
+2. **앞뒤 대사**와 원음을 확인하세요. 간격은 밀리초로, 분수는 과거 생략 횟수와 해당 위치의 출현 횟수로 표시됩니다. **선택 → SRT 저장 → 폴더 선택 → 실행**으로 백업과 수정본을 만듭니다. 실행 버튼이 가려지면 패널을 늘리거나 아래로 스크롤하세요. 자동 선택과 전체 선택은 꺼져 있습니다.
+3. **성향 저장 → 실행**으로 정해진 응답어의 위치별 횟수만 JSON에 저장합니다. **학습 지우기 → 성향 열기 → 문맥 교정**으로 다시 확인합니다. 불러오면 기존 세션 규칙이 교체됩니다. 일반 패턴과 화자명, 문장 원문은 저장하지 않습니다. 패턴 검토 숫자 0은 일반 규칙이 없다는 뜻입니다.
+
+같은 위치에서 2회 이상, 절반 이상 생략된 표현을 봅니다. 해당 방향 이웃의 화자 표시가 같고 간격이 0~1,200ms일 때만 생략을 검토합니다. 숫자와 일부 부정 표현 등은 제외합니다. 두 화자 표시가 모두 비어 있어도 일치하므로 실제 발화와 이름, 의미를 확인하세요.
+
+**검증 범위** · Mac Premiere 26.0.2에서 가상 예제의 제안 한 건 선택, 백업·수정본 저장, 성향 재사용을 확인했습니다. 별도 오프라인 검수에서는 한 회차로 학습하고 다른 6개 회차를 대조했습니다. 그중 4개는 보존 검사만 했습니다. 새 문맥 생략 제안은 0건이었습니다. 두 버전 모두 실제 변경 35건 중 적중 0건, 동일 4,888건 중 불필요한 제안 8건으로 성능 개선이 확인되지 않았습니다.
 
 ### v0.7 교정 패턴 학습 시험판
 
