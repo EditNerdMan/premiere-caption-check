@@ -1,5 +1,7 @@
 # Broadcast Director Studio 1.0 · local rough cut
 
+[Director 2.0 · Intent and review / 연출 학습 및 검수](DIRECTOR2.md)
+
 [1.1 · Paired learning / 맞춤 연출 학습](LEARNING.md)
 
 An Apple silicon Mac assistant for Korean dialogue. The reference analyzer still works independently. Studio adds Whisper transcription, five caption treatments, collision checks, a separate sound bed and an editable review package. This is an offline editing aid after setup. An optional Premiere Pro 26.x UXP panel assembles a new sequence from the local render.

@@ -1,10 +1,35 @@
 'use strict';
 const ux=require('uxp'),pp=require('premierepro');
 const fs=ux.storage.localFileSystem;
-let running=false;
+let running=false,reviewSession=null;
+async function navigate(step){
+  const r=reviewSession;
+  check(r&&r.frames.length,'검토할 자막이 없습니다.');
+  const current=await pp.Project.getActiveProject();
+  check(current&&current.path===r.p.path,'Project changed');
+  const seq=await current.getActiveSequence();
+  check(seq&&seq.guid.toString()===r.s.guid.toString()&&seq.name===r.s.name,'Select the assembled sequence');
+  const n=r.frames.length;
+  const index=r.cursor<0?(step>0?0:n-1):(r.cursor+step+n)%n;
+  const frame=r.frames[index];
+  await r.s.setPlayerPosition(pp.TickTime.createWithTicks(String(frame*r.tb)));
+  check(Math.round(Number((await r.s.getPlayerPosition()).ticks)/r.tb)===frame,'Seek failed');
+  r.cursor=index;
+  document.getElementById('review').textContent=(index+1)+' / '+n+' · '+frame+' f';
+  return frame;
+}
+for(const [id,step] of [['prev',-1],['next',1]]){
+ document.getElementById(id).onclick=async()=>{
+   if(running)return;
+   running=true;
+   try{await navigate(step);}catch(e){document.getElementById('review').textContent=String(e);}
+   finally{running=false;}
+ };
+}
 const names=['picture.mp4','titles.mov','program.wav','effects.wav'];
 function check(ok,msg){if(!ok)throw Error(msg);}
 async function assemble(p,paths,meta,emit){
+  check(!meta.flags||(Array.isArray(meta.flags)&&meta.flags.every(f=>Number.isInteger(f)&&f>=0&&f<meta.frames)),'Invalid review frames');
   check(/^26\./.test(String(ux.host.version)),'Premiere Pro 2026 required');
   check(p&&meta.schema===1&&Number.isInteger(meta.frames)&&meta.frames>0,'Project or package missing');
   const active=async()=>check((await pp.Project.getActiveProject()).path===p.path,'Project changed');
@@ -56,6 +81,8 @@ async function assemble(p,paths,meta,emit){
     await emit(names[i]+' '+end.toFixed(2));
     check(Number((await clip.getStartTime()).ticks)===0&&Math.abs(end-meta.frames)<2,'Sync '+i);
   }
+  reviewSession={p,s,frames:meta.flags||[],cursor:-1,tb};
+  document.getElementById('review').textContent='검토 '+reviewSession.frames.length+'개 · 효과음 '+(meta.sounds||0)+'개';
   await emit('Verified • '+meta.frames+' frames');
   return s;
 }
@@ -70,7 +97,7 @@ document.getElementById('assemble').onclick=async()=>{
     if(!dir)return;
     const files=await dir.getEntries();
     const get=n=>files.find(f=>f.isFile&&f.name===n);
-    check(names.concat('ready.json').every(get),'Choose a completed Director 1 folder');
+    check(names.concat('ready.json').every(get),'Choose a completed Director folder');
     await assemble(await pp.Project.getActiveProject(),names.map(n=>get(n).nativePath),JSON.parse(await get('ready.json').read()),emit);
   }catch(e){await emit(String(e));}
   finally{running=false;}

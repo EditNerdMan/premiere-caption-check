@@ -211,6 +211,10 @@ def evaluate(sets, out):
     if len(sets) < 2:
         raise ValueError("Training and independent episode required")
     prof = fit(sets[:-1])
+    if all("beat" in r for e in sets[:-1] for r in e):
+        import intent
+
+        prof["intent"] = intent.fit(sets[:-1])
     report = validate(prof, sets[-1])
     dump(out / "profile.json", prof)
     dump(out / "holdout.json", report)
@@ -245,6 +249,11 @@ def train(config, out):
         )
         audio = stems.measure(r["effect"], r["speech"], scan["duration"])
         data = measure(projects[n], scan, audio)
+        if i < len(config) - 1:
+            import beats
+            import intent
+
+            intent.annotate(data, beats.envelope(r["speech"]), beats.cuts(r["clean"]))
         dump(out / f"measurements-{i + 1}.json", data)
         sets.append(data)
     return evaluate(sets, out)

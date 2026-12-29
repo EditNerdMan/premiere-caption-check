@@ -14,6 +14,7 @@
 const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('DATA_TOKEN'),c=>c.charCodeAt(0))));
 const $=id=>document.getElementById(id);
 const make=(parent,type,text)=>{const e=document.createElement(type);e.textContent=text;parent.appendChild(e);return e};
+const plans=new Map((data.decisions||[]).map(x=>[x.frame,x]));
 const suggestions=new Map(data.ideas.map(s=>[s.start,s]));
 $('stats').textContent=data.rows.length+'개　/　검토 '+data.rows.filter(r=>r.check).length+'개　/　상황 후보 '+suggestions.size+'개';
 function draw(){
@@ -24,6 +25,8 @@ function draw(){
   const box=make($('list'),'article',''),time=r.start/data.fps;
   make(box,'button',new Date(time*1000).toISOString().slice(11,23)).onclick=()=>{$('player').currentTime=time;$('player').play()};
   make(box,'small','　'+r.check);
+  const plan=plans.get(r.start);
+  if(plan)make(box,'p',plan.role+' · '+plan.beat+(plan.pet?' · 동물 보호':'')+(r.sound!=='off'?' · FX '+plan.at+'s '+(plan.asset||r.sound):''));
   const input=make(box,'input','');input.value=r.text;input.setAttribute('aria-label','대사 '+r.start);input.oninput=()=>r.text=input.value;
   for(const [k,values] of Object.entries({kind:['talk','focus','question'],design:[1,2,3,4,5],sound:['auto','off','low','mid','high']})){
    const e=make(box,'select','');e.setAttribute('aria-label',k);

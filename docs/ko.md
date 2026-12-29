@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Director Studio 2.0 · 연출 학습, 피사체 보호 및 Premiere 검수 탐색](../director/DIRECTOR2.md)
+
 [Director 1.1 · 클린본과 종편본, 프로젝트에서 연출 학습하기](../director/LEARNING.md)
 
 [Director Studio 1.0 · 한국어 받아쓰기부터 투명 자막 영상과 효과음까지](../director/STUDIO.md)

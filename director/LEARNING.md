@@ -1,5 +1,7 @@
 # Director 1.1 · Learn from finished edits
 
+[Director 2.0 · Intent and review / 연출 학습 및 검수](DIRECTOR2.md)
+
 [Studio setup and Premiere 26.x assembly](STUDIO.md) · Apple silicon Mac
 
 ## 방송 연출 학습

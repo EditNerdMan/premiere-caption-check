@@ -1,5 +1,7 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
+[Director Studio 2.0 · Learn editing cues, protect subjects and review flags in Premiere Pro 2026](director/DIRECTOR2.md)
+
 [Director 1.1 · Learn caption design and sound timing from paired edits](director/LEARNING.md)
 
 [Director Studio 1.0 · Korean speech to captions, transparent titles and effects](director/STUDIO.md)

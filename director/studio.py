@@ -313,6 +313,7 @@ def place(row, plate, W, H, p, samples, fps, exclude):
     p = personal.tune(p, row)
     zones = (
         [(b, 0.035, 6) for s in targets for b in s["faces"]]
+        + [(b, 0.012, 15) for s in targets for b in s.get("animals", [])]
         + [(b, 0.033, 2) for s in targets for b in s["text"]]
         + [(b, 0, 10000) for b in exclude]
     )
@@ -351,7 +352,16 @@ def place(row, plate, W, H, p, samples, fps, exclude):
             options.append(
                 (
                     score(x, y),
-                    abs(y + h / 2 - p["y"]) + abs(cx - p.get("x", 0.5)) * 0.65,
+                    sum(
+                        max(0, min(x + w, l + a) - max(x, l))
+                        * max(0, min(y + h, t + b) - max(y, t))
+                        for s in targets
+                        for l, t, a, b in s.get("focus", [])
+                        if a * b < 0.42
+                    )
+                    * 0.6
+                    + abs(y + h / 2 - p["y"])
+                    + abs(cx - p.get("x", 0.5)) * 0.65,
                     x,
                     y,
                 )
@@ -399,6 +409,18 @@ def sounds(rows, fps, source, p, folder, out, mute):
     base = pcm(source)
     track = np.zeros_like(base)
     planned = personal.effects(rows, p, fps) if p.get("director") else {}
+    import intent
+
+    plan = (
+        {r["frame"]: r for r in read(out.parent / "intent.json")}
+        if (out.parent / "intent.json").exists()
+        else {}
+    )
+    if plan:
+        planned = {
+            k: (r["at"], r["band"], r["peak"]) for k, r in plan.items() if r["selected"]
+        }
+    previous = []
     last = -100
     for row in rows:
         sec = row["start"] / fps
@@ -419,7 +441,14 @@ def sounds(rows, fps, source, p, folder, out, mute):
         if band not in ("low", "mid", "high"):
             raise ValueError("Unknown sound")
         j = round(sec * SR)
-        signal = effect(band, folder)[: len(base) - j]
+        event = plan.get(row["start"], {})
+        choice = intent.soundfile(folder, band, event.get("role"), previous)
+        if choice:
+            signal = pcm(choice, limit=0.55).copy()
+            event["asset"] = choice.name
+        else:
+            signal = effect(band, folder)
+        signal = signal[: len(base) - j]
         if j >= len(base) or not len(signal):
             raise ValueError("Audio shorter than caption")
         local = base[max(0, j - SR // 6) : j + SR // 2]
@@ -444,6 +473,8 @@ def sounds(rows, fps, source, p, folder, out, mute):
                 if r.get("sound") != "off"
             ],
         )
+    if plan:
+        dump(out.parent / "intent.json", list(plan.values()))
     if db(track) > -18:
         track *= 10 ** ((-18 - db(track)) / 20)
     with wave.open(str(out), "wb") as f:
@@ -583,6 +614,9 @@ def review(out, rows, fps):
 def webpage(out, rows, fps):
     suggestions = out / "suggestions.json"
     data = {
+        "decisions": read(out / "intent.json")
+        if (out / "intent.json").exists()
+        else [],
         "rows": rows,
         "fps": fps,
         "ideas": read(suggestions) if suggestions.exists() else [],
@@ -618,11 +652,14 @@ def render(out, rows, p, rate, W, H, total, opts):
         if design not in (1, 2, 3, 4, 5):
             raise ValueError("Invalid design")
         tuned = personal.tune(p, row)
-        color = accent(tuned, opts.page)
+        page = opts.page
+        if not page and p.get("director") and tuned.get("pages"):
+            page = 1 + (design - 1) % len(tuned["pages"])
+        color = accent(tuned, page)
         plate = paint(row, tuned, design, color, W, H)
         pos, flags = place(row, plate, W, H, p, samples, fps, opts.exclude)
         if "collision" in flags:
-            for factor in [0.9, 0.8, 0.81]:
+            for factor in [0.9, 0.8, 0.81, 0.72]:
                 small = paint(row, tuned, design, color, W, H, factor)
                 newpos, newflags = place(
                     row, small, W, H, p, samples, fps, opts.exclude
@@ -683,11 +720,17 @@ def render(out, rows, p, rate, W, H, total, opts):
         "-map",
         "[a]",
         "-c:v",
-        "libx264",
-        "-crf",
-        "18",
-        "-preset",
-        "ultrafast" if total > 20000 else "veryfast",
+        *(
+            ["h264_videotoolbox", "-b:v", "4500k"]
+            if os.getenv("DIRECTOR_HW") == "1"
+            else [
+                "libx264",
+                "-crf",
+                "18",
+                "-preset",
+                "ultrafast" if total > 20000 else "veryfast",
+            ]
+        ),
         "-pix_fmt",
         "yuv420p",
         "-c:a",
@@ -791,11 +834,7 @@ def main():
         "--draft-model", type=Path, default=os.getenv("DIRECTOR_DRAFT_MODEL")
     )
     opts = parser.parse_args()
-    if (
-        (opts.profile or opts.library)
-        and (opts.ref or opts.pdf)
-        or (opts.library and opts.profile)
-    ):
+    if (opts.profile or opts.library) and opts.ref or (opts.library and opts.profile):
         parser.error("Use profile or reference/PDF separately")
     if not opts.target.is_file() or not (
         0 < opts.seconds <= 7200 and 0 <= opts.start < 86400
@@ -819,6 +858,9 @@ def main():
         else:
             data = {"cues": [], "hits": [], "start": 0, "end": 6}
         p = profile(data, opts.pdf)
+    if opts.pdf and (opts.library or opts.profile):
+        book = profile({"cues": [], "hits": [], "start": 0, "end": 6}, opts.pdf)
+        p.update(layout=book["layout"], pages=book["pages"])
     dump(out / "profile.json", p)
     if p.get("director") and not opts.voice:
         print("Personal profile: effects disabled without a separate speech stem.")
@@ -966,6 +1008,26 @@ def finish(out, rows, p, rate, total, opts):
                 rows, p, suggestions, bool(opts.approved or opts.design)
             )
             dump(out / "decisions.json", log)
+            import beats
+            import intent
+
+            scene = (
+                read(out / "cuts.json")
+                if (out / "cuts.json").is_file()
+                else beats.cuts(out / "picture.mp4")
+            )
+            dump(out / "cuts.json", scene)
+            events = intent.plan(
+                rows,
+                p,
+                read(out / "vision.json"),
+                beats.envelope(out / "program.wav"),
+                scene,
+                float(rate),
+                suggestions,
+                bool(opts.approved or opts.design),
+            )
+            dump(out / "intent.json", events)
         dump(out / "suggestions.json", suggestions)
         (out / "situations.srt").write_text(
             "".join(
@@ -998,7 +1060,15 @@ def verify(out, total, rows):
     dump(out / "qc.json", qc)
     dump(
         out / "ready.json",
-        {"schema": 1, "frames": total, "rate": qc["rate"], "cues": len(rows)},
+        {
+            "schema": 1,
+            "frames": total,
+            "rate": qc["rate"],
+            "cues": len(rows),
+            "director": 2,
+            "flags": [r["start"] for r in rows if r.get("check")],
+            "sounds": qc["sounds"],
+        },
     )
 
 

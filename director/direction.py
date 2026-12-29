@@ -181,6 +181,13 @@ def index(folder, dest, limit=128):
         {"file": name, "hz": round(hz), "ms": round(len(x) / 48)}
         for hz, name, x in catalog
     ]
+    pool = []
+    for i, (_, _, x) in enumerate(catalog):
+        with wave.open(str(dest / f"hit-{i:03d}.wav"), "wb") as f:
+            f.setparams((1, 2, 48000, 0, "NONE", ""))
+            f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        pool.append({"id": i, "hz": rows[i]["hz"], "ms": rows[i]["ms"]})
+    (dest / "pool.json").write_text(json.dumps(pool))
     for band, goal in [("low", 350), ("mid", 1600), ("high", 4300)]:
         if not catalog:
             break
