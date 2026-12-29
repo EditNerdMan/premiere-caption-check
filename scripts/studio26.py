@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 src = Path(__file__).resolve().parents[1] / 'studio26'
-names = ['manifest.json', 'index.html', 'main.js', 'host.js', 'queue.js', 'repair.js', 'speech.js', 'audit.js']
+names = ['manifest.json', 'index.html', 'main.js', 'host.js', 'queue.js', 'repair.js', 'speech.js', 'delivery.js', 'audit.js']
 m = json.loads((src / names[0]).read_text())
 assert m['id'] == 'com.editnerdman.captionstudio26'
 assert m['host'] == {'app':'premierepro','minVersion':'26.0.0','maxVersion':'26.99.99'}

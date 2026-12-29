@@ -59,7 +59,7 @@ test('root import verifies one new path without relying on item.id and blocks du
 test('actual panel controls disarm writes when selection or language changes',async()=>{
   const {pp,sequences}=fake(),els={};
   for(const [,id] of fs.readFileSync('studio26/index.html','utf8').matchAll(/ id="([^"]+)"/g))els[id]={};
-  const modules={uxp:{host:{version:'26.0.2'},storage:{}},premierepro:pp,'./speech.js':require('../studio26/speech.js'),'./repair.js':require('../studio26/repair.js'),'./host.js':require('../studio26/host.js'),'./queue.js':require('../studio26/queue.js')};
+  const modules={uxp:{host:{version:'26.0.2'},storage:{}},premierepro:pp,'./delivery.js':require('../studio26/delivery.js'),'./speech.js':require('../studio26/speech.js'),'./repair.js':require('../studio26/repair.js'),'./host.js':require('../studio26/host.js'),'./queue.js':require('../studio26/queue.js')};
   vm.runInNewContext(fs.readFileSync('studio26/main.js','utf8'),{require:k=>modules[k],document:{getElementById:id=>els[id]}});
   const click=async(...ids)=>{for(const id of ids)await els[id].onclick();};
   await click('connect','demo','next','jump');assert.equal(els.status.textContent,'Frame 70');
@@ -70,7 +70,7 @@ test('actual panel controls disarm writes when selection or language changes',as
 test('installed Studio build is reproducible and distinct from other CCX files',()=>{
   const dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'studio26-'));
   require('node:child_process').execFileSync('python3',['-B','scripts/studio26.py',dir]);
-  for(const name of ['Caption-Studio-26-0.4.0.ccx','SHA256SUMS']){
+  for(const name of ['Caption-Studio-26-0.5.0.ccx','SHA256SUMS']){
     assert.ok(fs.readFileSync(dir+'/'+name).equals(fs.readFileSync('packages/studio26/'+name)));
   }
 });

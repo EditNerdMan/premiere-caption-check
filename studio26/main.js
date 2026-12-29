@@ -8,6 +8,9 @@ const {pack,restore,scan}=require('./queue.js');
 const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
 const {dictionary,speech,summary,textEdits,batch}=require('./speech.js');
+const {referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
+let refText=null;
+let qcText='',qcName='',qc=null,policy=presets[0],cursor=-1,undo=null;
 let input='',plan=null,terms=[];
 const reasons={ko:'표기',term:'사전',fast:'빠름',wrap:'줄바꿈',long:'장문',repeat:'반복',protected:'보호'};
 function reason(item){
@@ -20,6 +23,11 @@ const t=(ko,eng)=>en?eng:ko;
 const say=s=>{el('status').textContent=s;};
 const states={approved:['승인','Approved'],fix:['수정 필요','Needs changes'],hold:['보류','On hold'],pending:['미검토','Pending'],reviewed:['검토 완료','Reviewed']};
 function render(){
+  el('transfer').disabled=!qc||!qc.stats||!qc.stats.differences;
+  el('preset').textContent=policy.name;
+  el('undoAll').disabled=!undo||undo.plan!==plan;
+  el('selectAll').disabled=!plan;
+  el('quality').textContent=qc?qualityLabel():t('납품 SRT 선택 · 편집 목록과 별도','Choose a QC file · independent of edit list');
   el('confirm').disabled=!armed;
   el('host').textContent='Premiere '+version+(link?' · '+link.s.name+'\nV '+link.video+' · A '+link.audio+' · CC '+link.captions+' · '+(254016000000/link.tb).toFixed(3)+' fps · +'+(link.zero/254016000000).toFixed(3)+' s':t(' · 연결을 누르세요',' · Connect first'));
   const r=rows[i];
@@ -28,8 +36,8 @@ function render(){
   const item=plan&&plan.items[i];
   el('pick').disabled=!item||!item.changed;
   el('pick').textContent=item&&item.selected?t('선택 해제','Unpick'):t('선택','Pick');
-  for(const [id,label] of Object.entries({speech:'Korean',terms:'Terms',reviewNext:'Flag ›',batch:'Batch',auto:'Suggest',compare:'Compare SRT',exportPair:'Save SRT',match:'Check CC',stage:'Bin + marks',store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
-    el(id).textContent=en?label:({speech:'말자막',terms:'사전',reviewNext:'후보 ›',batch:'일괄 검사',auto:'자동 제안',compare:'수정본 비교',exportPair:'SRT 저장',match:'배치 대조',stage:'빈 + 마커',store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
+  for(const [id,label] of Object.entries({transfer:'Use diff',qc:'QC SRT',custom:'Rules JSON',ref:'Reference',issue:'Flag ›',selectAll:'Pick all edits',undoAll:'Restore picks',speech:'Korean',terms:'Terms',reviewNext:'Flag ›',batch:'Batch',auto:'Suggest',compare:'Compare SRT',exportPair:'Save SRT',match:'Check CC',stage:'Bin + marks',store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
+    el(id).textContent=en?label:({transfer:'차이 검토',qc:'납품 SRT',custom:'기준 JSON',ref:'기준본 대조',issue:'경고 ›',selectAll:'제안 전체 선택',undoAll:'선택 복원',speech:'말자막',terms:'사전',reviewNext:'후보 ›',batch:'일괄 검사',auto:'자동 제안',compare:'수정본 비교',exportPair:'SRT 저장',match:'배치 대조',stage:'빈 + 마커',store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
   }
 }
 function bind(id,fn){
@@ -47,6 +55,8 @@ function bind(id,fn){
       const code=String(e.message);
       if(['changed','project','sequence'].includes(code))link=null;
       const hint={
+        profile:t('기준 JSON 형식을 확인하세요','Check rules JSON'),
+        qc:t('납품 SRT를 먼저 여세요','Choose QC SRT first'),
         dictionary:t('사전은 한 줄에 보호어 또는 원문 탭 교정어','One term or source, tab, correction per line'),
         batch:t('1–100개 파일을 선택하세요','Select 1–100 files'),
         changes:t('수정안 1–250건 선택','Pick 1–250 changes'),
@@ -65,6 +75,75 @@ function bind(id,fn){
     }finally{busy=false;render();}
   };
 }
+function qualityLabel(){
+  let line=qcName+' · '+qc.risk+' · '+qc.score+'% · '+qc.rows.length+
+    '\nSTOP '+qc.stop+' · REVIEW '+qc.review;
+  if(qc.stats){
+    const s=qc.stats;
+    line+='\n'+t('짝 ','Pairs ')+s.paired+'/'+s.source+t(' · 기준 ',' · Ref ')+s.reference+
+      t(' · 차이 ',' · Diffs ')+s.differences+t(' · 교정 일치 ',' · Fixed ')+s.correct;
+    if(!s.paired)line+=t(' · 대조 불가',' · No match');
+  }
+  return line;
+}
+function setPolicy(p){
+  policy=p;cursor=-1;refText=null;
+  if(qc)qc=audit(qcText,policy);
+}
+bind('preset',()=>setPolicy(presets[(presets.indexOf(policy)+1)%presets.length]));
+bind('custom',async()=>{
+  const f=await fs.getFileForOpening({types:['json']});
+  if(f){
+    try{setPolicy(profile(JSON.parse(await f.read())));}catch(e){throw Error('profile');}
+  }
+});
+bind('qc',async()=>{
+  const f=await fs.getFileForOpening({types:['srt']});
+  if(!f)return;
+  const text=await f.read(),result=audit(text,policy);
+  refText=null;qc=result;qcName=f.name;qcText=text;cursor=-1;
+});
+bind('ref',async()=>{
+  if(!qc)throw Error('qc');
+  const f=await fs.getFileForOpening({types:['srt']});
+  if(!f)return;
+  const ref=await f.read();
+  qc=audit(qcText,policy,ref,terms);refText=ref;cursor=-1;
+  say(t('동일 시간만 대조 · 보고서에서 제외 건수 확인','Exact intervals only · check unmatched counts'));
+});
+bind('transfer',()=>{
+  if(!qc||!qc.stats||!qc.stats.differences)return;
+  armed={transfer:true};
+  say(t('실행 시 편집 목록 교체 · 선택은 별도','Confirm replaces edit list · picks separate'));
+});
+bind('issue',()=>{
+  if(!qc)throw Error('qc');
+  for(let n=1;n<=qc.rows.length;n++){
+    const j=(cursor+n)%qc.rows.length,r=qc.rows[j];
+    if(r.flags.length||(r.outcome&&r.outcome!=='same')){
+      cursor=j;say('QC #'+r.n+' · '+(r.start===undefined?'?':r.start+' ms')+' · '+r.flags.join(', ')+' '+r.outcome);return;
+    }
+  }
+  say(t('검출된 경고 없음','No flags'));
+});
+bind('reports',async()=>{
+  if(!qc)throw Error('qc');
+  const folder=await fs.getFolder();
+  if(!folder)return;
+  await saveReports(qc,folder,Date.now());
+  say(t('보고서 저장 완료 · 문구 제외','Reports saved · no dialogue'));
+});
+bind('selectAll',()=>{
+  if(!plan)return;
+  if(!undo||undo.plan!==plan)undo={plan,picks:plan.items.map(x=>x.selected)};
+  for(const item of plan.items)item.selected=item.changed;
+  say(t('선택 ','Picked ')+plan.items.filter(x=>x.selected).length);
+});
+bind('undoAll',()=>{
+  if(!undo||undo.plan!==plan)return;
+  plan.items.forEach((x,n)=>x.selected=undo.picks[n]);undo=null;
+  say(t('선택 복원 완료','Picks restored'));
+});
 bind('connect',async()=>{link=null;link=await api.bind();say(t('연결됨 · 재생 위치 저장','Connected · position stored'));});
 bind('demo',()=>{loadText('1\n00:00:01,000 --> 00:00:03,000\nHello\n\n2\n00:00:02,800 --> 00:00:03,300\nWorld');i=0;});
 bind('lang',()=>{en=!en;});
@@ -141,6 +220,7 @@ bind('terms',async()=>{
   const f=await fs.getFileForOpening({types:['txt','tsv']});
   if(!f)return;
   terms=dictionary(await f.read());
+  if(qc)setPolicy(policy);
   plan=null;
   say(t('사전 적용 · 말자막을 누르세요 ','Terms loaded · press Korean ')+terms.length);
 });
@@ -206,6 +286,12 @@ for(const id of ['exportPair','stage'])bind(id,async()=>{
 });
 bind('confirm',async action=>{
   if(!action)return;
+  if(action.transfer){
+    const proposed=referencePlan(qcText,refText);
+    loadText(qcText);plan=proposed;i=plan.items.findIndex(x=>x.changed);
+    say(t('기준본 차이 · 선택 후 저장 ','Reference edits · pick before saving ')+qc.stats.differences);
+    return;
+  }
   if(action.folder){
     const out=await preflight(action.stage);
     const edited=await writePair(action.folder,plan,out,Date.now());

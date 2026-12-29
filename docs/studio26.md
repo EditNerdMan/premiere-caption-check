@@ -1,8 +1,24 @@
-# Caption Studio 26 · UXP preview 0.4.0
+# Caption Studio 26 · UXP preview 0.5.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.4.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.5.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Delivery checks · 0.5
+
+1. Select **QC SRT** and open the [sample](../examples/studio26-ko.srt). This check reads one SRT independently of your edit list. Switch Broadcast → Single → Fast or load [Rules JSON](../examples/studio26-rules.json). Use **Flag ›** in the QC section to step through findings. **CSV + HTML** writes new reports to a selected folder. Reports include times and counts and omit paths and dialogue.
+2. **Reference** takes a second SRT from the same episode, cut and track. Try the [example reference](../examples/studio26-reference.srt). Only unique equal starts AND ends at millisecond precision are compared. Check both unmatched totals. Avoid combining speakers on overlapping tracks. A timestamp match alone cannot establish editorial identity.
+3. **Use diff → Confirm** replaces the working list and any unsaved picks with the QC source and optional reference changes. Review the exact text. Use **Pick** or **Pick all edits**. **Restore picks** restores the selection from before the first bulk pick. **Save SRT → Confirm** writes a backup and edited copy. Unmatched cues and times stay untouched. No automatic track replacement. Changing rules or dictionary clears the QC comparison. Reopen the exported SRT to score it.
+
+**Technical score** is the percentage of cues without a flag. One malformed, empty, overlapping, out-of-order or nonpositive cue can set STOP. Readability warnings set REVIEW. OK means no flags under the selected policy. The score excludes reference differences and cannot certify broadcast acceptance. Presets are editable workflow defaults.
+
+| Preset | Characters/s | Characters/line | Lines | Duration in ms |
+|---|---:|---:|---:|---:|
+| Broadcast | 12 | 26 | 2 | 800–7000 |
+| Single | 12 | 27 | 1 | 800–7000 |
+| Fast | 17 | 32 | 2 | 600–7000 |
+
+**Comparison** evaluates Korean suggestions before transfer. Same and falseAlarm count already matching cues left intact or changed. Correct, miss and wrong count exact fixes, omitted fixes and incorrect changes on differing cues. Precision = correct / all proposed changes among pairs. Recall = correct / differing pairs. Miss rate includes wrong fixes. False alarm rate = falseAlarm / already matching pairs. N/A means an empty denominator. Reference transfer does not earn prediction credit.
 
 ### Korean dialogue review · 0.4
 
@@ -40,13 +56,23 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.4.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.5.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.5 방송 납품 검수
+
+1. **납품 SRT**로 [가상 원본](../examples/studio26-ko.srt)을 엽니다. 편집 목록과 별도로 검사합니다. Broadcast·Single·Fast를 순환하거나 [기준 JSON](../examples/studio26-rules.json)을 엽니다. 초당 글자 수, 줄 길이, 줄 수, 최소·최대 시간(밀리초)을 지정합니다. **경고 ›**는 문제 순회, **CSV + HTML**은 문구·경로를 제외한 보고서 저장입니다.
+2. **기준본 대조**로 같은 회차·편집본·트랙의 [기준 자막](../examples/studio26-reference.srt)을 선택합니다. 양쪽에서 시작과 끝이 밀리초까지 같고 한 번씩만 나온 구간을 비교합니다. 양쪽 미대조 수를 확인하세요. 시간이 같아도 화자와 내용은 직접 확인해야 합니다.
+3. **차이 검토 → 실행**은 기존 편집 목록과 미저장 선택을 교체합니다. 기준 문구와 원문을 확인한 뒤 개별 선택 또는 **제안 전체 선택**을 누릅니다. **선택 복원**은 일괄 선택 전 상태로 돌아갑니다. **SRT 저장 → 실행**으로 백업과 수정본을 만듭니다. 미대조 항목과 시작·종료 시간은 유지됩니다. 사전이나 검수 기준을 변경하면 대조 결과가 초기화됩니다. 출력본은 다시 열어 검사합니다.
+
+점수는 시간·표시 기준에 경고가 없는 항목의 비율입니다. 형식 오류, 빈 문구, 겹침, 역순, 길이 오류가 있으면 STOP, 가독성 경고가 있으면 REVIEW입니다. OK도 송출 승인을 뜻하지 않습니다. 기준 문구 차이는 점수와 별도로 집계합니다.
+
+교정 성능은 기준 문구를 가져오기 전 자동 제안으로 계산합니다. 정밀도는 제안 중 기준과 정확히 맞은 비율, 재현율은 문구가 다른 항목 중 정확히 고친 비율입니다. 오탐률은 일치하던 문구 중 변경을 제안한 비율입니다. 누락률은 틀리게 고친 경우도 포함합니다. 분모가 없으면 N/A입니다.
 
 ### v0.4 말자막 교정
 
