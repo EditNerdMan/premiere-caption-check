@@ -27,13 +27,14 @@ function host(pp,version){
     need(s,'sequence');
     const tb=Number(await s.getTimebase()),end=ticks(await s.getEndTime());
     need(Number.isSafeInteger(tb)&&tb>0&&end>0,'empty');
-    return {p,s,pid:guid(p),sid:guid(s),tb,end,home:ticks(await s.getPlayerPosition()),
+    const zero=ticks(await s.getZeroPoint());
+    return {zero,p,s,pid:guid(p),sid:guid(s),tb,end,home:ticks(await s.getPlayerPosition()),
       video:await s.getVideoTrackCount(),audio:await s.getAudioTrackCount(),captions:await s.getCaptionTrackCount()};
   }
   async function check(link){
     need(link,'connect');
     const now=await bind();
-    for(const k of ['pid','sid','tb','end','video','audio','captions'])need(now[k]===link[k],'changed');
+    for(const k of ['pid','sid','zero','tb','end','video','audio','captions'])need(now[k]===link[k],'changed');
     return now;
   }
   const time=t=>pp.TickTime.createWithTicks(String(t));
@@ -66,7 +67,8 @@ function host(pp,version){
     need(copies.length===1,'verify');
     const copy=copies[0];
     need(guid(copy)!==link.sid&&ticks(await copy.getEndTime())===link.end&&
-      Number(await copy.getTimebase())===link.tb,'verify');
+      Number(await copy.getTimebase())===link.tb&&ticks(await copy.getZeroPoint())===link.zero&&
+      await copy.getCaptionTrackCount()===link.captions,'verify');
     const {markers,all}=await list(copy);
     const names=positions.map((_,i)=>'Caption QC '+(i+1)+' · '+rows[i].state);
     await check(link);

@@ -1,6 +1,6 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
-[Premiere Pro 26.x · Caption Studio 26 preview · SRT checks, web reports, playhead and markers](docs/studio26.md)
+[Premiere Pro 26.x · Caption Studio 26 v0.2 · Resume reviews, check ranges and mark copies](docs/studio26.md)
 
 **[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Compare two SRTs](https://editnerdman.github.io/caption-tools/check-en.html#diff)** · **[Download Caption Check for Premiere 27.0+](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 

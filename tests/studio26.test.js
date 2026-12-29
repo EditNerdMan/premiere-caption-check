@@ -8,7 +8,7 @@ function fake(){
   const sequences=[],items=[];
   function seq(guid){
     const s={guid,name:'QA',marks:[],pos:0,getTimebase:()=>String(10160640000),getEndTime:()=>time(8*254016000000),
-      getVideoTrackCount:()=>3,getAudioTrackCount:()=>3,getCaptionTrackCount:()=>1,getPlayerPosition:()=>time(s.pos),
+      getZeroPoint:()=>time(0),getVideoTrackCount:()=>3,getAudioTrackCount:()=>3,getCaptionTrackCount:()=>1,getPlayerPosition:()=>time(s.pos),
       setPlayerPosition:t=>{s.pos=Number(t.ticks);return true;},createCloneAction:()=>()=>seq('copy'+sequences.length)};
     sequences.push(s);
     return s;
@@ -70,7 +70,41 @@ test('actual panel controls disarm writes when selection or language changes',as
 test('installed Studio build is reproducible and distinct from other CCX files',()=>{
   const dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'studio26-'));
   require('node:child_process').execFileSync('python3',['-B','scripts/studio26.py',dir]);
-  for(const name of ['Caption-Studio-26-0.1.0.ccx','SHA256SUMS']){
+  for(const name of ['Caption-Studio-26-0.2.0.ccx','SHA256SUMS']){
     assert.ok(fs.readFileSync(dir+'/'+name).equals(fs.readFileSync('packages/studio26/'+name)));
   }
+});
+const {pack,restore,scan}=require('../studio26/queue.js');
+const fixture='1\n00:00:01,000 --> 00:00:02,000\nAlpha\n\n2\n00:00:07,980 --> 00:00:08,100\nBravo';
+test('nonzero sequence origin never shifts relative SRT and cannot change under a bound review',async()=>{
+  const {p,api,sequences}=fake();
+  p.active.getZeroPoint=()=>time(3600*254016000000);
+  const l=await api.bind();
+  assert.equal(await api.jump(l,1000),25);
+  p.active.getZeroPoint=()=>time(0);
+  await assert.rejects(api.markCopy(l,[{ms:1000,state:'hold'}]),/changed/);
+  assert.equal(sequences.length,1);
+});
+test('save and resume decisions without cue text, rejecting changed input or context',async()=>{
+  const {api}=fake(),l=await api.bind(),rows=parse(fixture);
+  rows[1].state='hold';
+  const data=pack(l,rows,1);
+  assert.ok(!data.includes('Bravo'));
+  const saved=restore(data,l,parse(fixture));
+  assert.equal(saved.i,1);
+  assert.equal(saved.rows[1].state,'hold');
+  assert.equal(pack(l,saved.rows,saved.i),data);
+  assert.throws(()=>restore(data,l,parse(fixture.replace('Bravo','Other'))),/mismatch/);
+  for(const key of ['pid','sid','tb','zero','end','audio','video','captions'])
+    assert.throws(()=>restore(data,{...l,[key]:-1},rows),/mismatch/);
+});
+test('corrupt session never partially updates decisions',async()=>{
+  const {api}=fake(),l=await api.bind(),rows=parse(fixture),data=pack(l,rows,0);
+  for(const bad of ['{','null',data.replace('"i":0','"i":2'),data.replace('pending','bad')])
+    assert.throws(()=>restore(bad,l,rows),/mismatch/);
+  assert.equal(rows[0].state,'pending');
+});
+test('range scan handles last frame, end overshoot and exact exclusive end',async()=>{
+  const {api}=fake(),l=await api.bind();
+  assert.deepEqual(scan([{ms:7960,end:8000},{ms:7960,end:8040},{ms:7980},{ms:8000}],l,target),[1,2,3]);
 });

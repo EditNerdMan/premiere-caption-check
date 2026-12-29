@@ -2,6 +2,8 @@
 const ux=require('uxp'),pp=require('premierepro');
 const version=String(ux.host.version);
 const api=require('./host.js').host(pp,version);
+const {target}=require('./host.js');
+const {pack,restore,scan}=require('./queue.js');
 const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
 let en=false,busy=false,link=null,rows=[],i=0,armed=null;
@@ -10,12 +12,12 @@ const say=s=>{el('status').textContent=s;};
 const states={approved:['승인','Approved'],fix:['수정 필요','Needs changes'],hold:['보류','On hold'],pending:['미검토','Pending'],reviewed:['검토 완료','Reviewed']};
 function render(){
   el('confirm').disabled=!armed;
-  el('host').textContent='Premiere '+version+(link?' · '+link.s.name+'\nV '+link.video+' · A '+link.audio+' · CC '+link.captions+' · '+(254016000000/link.tb).toFixed(3)+' fps':t(' · 연결을 누르세요',' · Connect first'));
+  el('host').textContent='Premiere '+version+(link?' · '+link.s.name+'\nV '+link.video+' · A '+link.audio+' · CC '+link.captions+' · '+(254016000000/link.tb).toFixed(3)+' fps · +'+(link.zero/254016000000).toFixed(3)+' s':t(' · 연결을 누르세요',' · Connect first'));
   const r=rows[i];
   el('item').textContent=r?(i+1)+' / '+rows.length+' · '+states[r.state][+en]+' · '+(r.ms/1000).toFixed(3)+' s\n'+r.label:
     t('SRT 또는 웹 보고서 TXT를 여세요.','Open an SRT or web report TXT.');
-  for(const [id,label] of Object.entries({lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
-    el(id).textContent=en?label:({lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
+  for(const [id,label] of Object.entries({store:'Save review',resume:'Resume',scan:'Check range',lang:'한국어',prev:'‹ Prev',next:'Next ›',home:'Return',approve:'Approve',fix:'Fix',hold:'Hold',pending:'Pending',copy:'Copy + markers',bring:'Import SRT'})){
+    el(id).textContent=en?label:({store:'검토 저장',resume:'검토 복원',scan:'범위 검사',lang:'English',prev:'‹ 이전',next:'다음 ›',home:'복귀',approve:'승인',fix:'수정',hold:'보류',pending:'미검토',copy:'복제 + 마커',bring:'SRT 가져오기'})[id];
   }
 }
 function bind(id,fn){
@@ -33,6 +35,7 @@ function bind(id,fn){
       const code=String(e.message);
       if(['changed','project','sequence'].includes(code))link=null;
       const hint={
+        mismatch:t('저장한 프로젝트·시퀀스·입력 파일을 확인하세요.','Check project, sequence and original input.'),
         version:t('26.x 전용','26.x only'),outside:t('시퀀스 범위 밖','Outside sequence'),
         duplicate:t('같은 이름이 이미 있습니다.','Name already in root bin.'),
         format:t('SRT 또는 웹 TXT 형식을 확인하세요.','Check SRT or web TXT format.'),
@@ -49,7 +52,33 @@ bind('lang',()=>{en=!en;});
 bind('load',async()=>{
   const f=await fs.getFileForOpening({types:['srt','txt']});
   if(!f)return;
-  rows=[];i=0;rows=parse(await f.read());
+  rows=parse(await f.read());i=0;
+});
+bind('scan',async()=>{
+  await api.check(link);
+  if(!rows.length)throw Error('format');
+  const bad=scan(rows,link,target);
+  if(bad.length)i=bad[0];
+  say(t('범위 밖 ','Outside ')+bad.length+' / '+rows.length+(bad.length?' · #'+(i+1):''));
+});
+bind('store',async()=>{
+  await api.check(link);
+  const data=pack(link,rows,i);
+  const f=await fs.getFileForSaving('caption-review.json',{types:['json']});
+  if(!f)return;
+  await api.check(link);
+  await f.write(data);
+  say(t('검토 저장 완료','Review saved'));
+});
+bind('resume',async()=>{
+  await api.check(link);
+  const f=await fs.getFileForOpening({types:['json']});
+  if(!f)return;
+  const data=await f.read();
+  await api.check(link);
+  const saved=restore(data,link,rows);
+  rows=saved.rows;i=saved.i;
+  say(t('검토 복원 완료 · ','Resumed · ')+rows.length);
 });
 bind('save',async()=>{
   if(!rows.length)throw Error('format');
@@ -67,6 +96,8 @@ bind('copy',async()=>{
   await api.check(link);
   const list=openRows(rows);
   if(!list.length||list.length>250)return say(t('미해결 1–250건만 지원','Requires 1–250 open entries'));
+  const bad=scan(list,link,target);
+  if(bad.length){i=rows.indexOf(list[bad[0]]);throw Error('outside');}
   armed={list};
   say(t('시퀀스 복제 후 마커 추가 · ','Copy sequence and mark · ')+list.length+' · '+link.s.name);
 });

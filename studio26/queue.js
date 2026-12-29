@@ -12,7 +12,7 @@ function span(value){
   if(parts.length!==2||stamp(parts[0])>=stamp(parts[1]))throw Error('format');
   return stamp(parts[0]);
 }
-function parse(text){
+function readRows(text){
   if(typeof text!=='string'||text.length>2000000||/[\0\uFFFD]/.test(text))throw Error('format');
   const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
   const review=lines[0].startsWith('Caption Review · ');
@@ -20,7 +20,7 @@ function parse(text){
   if(!review&&!qc){
     return inspectCaptions(text,12).map(r=>{
       if(r.start===undefined)throw Error('format');
-      return {ms:r.start,label:'#'+r.n+' '+(r.flags.join(', ')||'SRT'),state:r.flags.length?'fix':'pending'};
+      return {ms:r.start,end:r.end,label:'#'+r.n+' '+(r.flags.join(', ')||'SRT'),state:r.flags.length?'fix':'pending'};
     });
   }
   const count=Number(lines[0].split(' · ').pop());
@@ -43,4 +43,46 @@ function parse(text){
   });
 }
 function openRows(rows){return rows.filter(r=>['pending','fix','hold'].includes(r.state));}
-module.exports={parse,openRows};
+
+// Local change detector only. Never serialize the subtitle text or file paths.
+function parse(text){
+  const rows=readRows(text);
+  let a=1,b=7;
+  for(let n=0;n<text.length;n++){
+    const x=text.charCodeAt(n);
+    a=(Math.imul(a,31)+x)>>>0;
+    b=(Math.imul(b,65599)+x)>>>0;
+  }
+  rows.input=[text.length,a,b].join('-');
+  return rows;
+}
+function identity(link,rows){
+  if(!rows.length||!rows.input)throw Error('format');
+  return ['studio26-v1',link.pid,link.sid,link.zero,link.tb,link.end,
+    link.video,link.audio,link.captions,rows.input];
+}
+function pack(link,rows,i){
+  return JSON.stringify({key:identity(link,rows),i,states:rows.map(r=>r.state)});
+}
+function restore(data,link,rows){
+  const mismatch=()=>{throw Error('mismatch');};
+  if(typeof data!=='string'||data.length>2000000)mismatch();
+  let saved;
+  try{saved=JSON.parse(data);}catch(e){mismatch();}
+  if(!saved||JSON.stringify(saved.key)!==JSON.stringify(identity(link,rows))||
+    !Number.isInteger(saved.i)||!rows[saved.i]||!Array.isArray(saved.states)||
+    saved.states.length!==rows.length||saved.states.some(s=>!Object.values(statuses).includes(s)))mismatch();
+  const copy=rows.map((r,n)=>({...r,state:saved.states[n]}));
+  copy.input=rows.input;
+  return {rows:copy,i:saved.i};
+}
+function scan(rows,link,target){
+  const bad=[];
+  rows.forEach((r,i)=>{
+    try{target(r.ms,link);}
+    catch(e){if(e.message!=='outside')throw e;bad.push(i);return;}
+    if(r.end!==undefined&&Math.round(r.end*254016000/link.tb)*link.tb>link.end)bad.push(i);
+  });
+  return bad;
+}
+module.exports={parse,openRows,pack,restore,scan};
