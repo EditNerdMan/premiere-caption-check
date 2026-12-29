@@ -1,8 +1,16 @@
-# Caption Studio 26 · UXP preview 0.8.0
+# Caption Studio 26 · UXP preview 0.9.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.8.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.9.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Local AI review · 0.9 preview
+
+1. Load [draft](../examples/ai-draft.srt) via **QC SRT**, then [reference](../examples/ai-final.srt) via **Reference**. **Meaning ›** steps through warning signs at unique matching intervals. The example changes a headcount from 3 to 5. The detectors check numeric strings, common negation, question and intent cues, some names, speaker prefixes and large cuts. They cannot establish semantic equivalence. Verify the audio.
+2. Press **Learn**. Open [new captions](../examples/ai-new.srt) with **SRT / Review / QC TXT**, then choose **AI review**. A local nearest-neighbour classifier compares instances of the same Korean filler in the same position. It uses features such as nearby sentence endings, caption length, reading speed and speaker labels. Missing labels can match. The display shows deletion votes among close examples. It takes at least two votes and two-thirds support. Only one unambiguous candidate is offered per cue.
+3. Listen, then **Pick → Save SRT → Confirm**. No bulk selection in this view. AI review starts from the standard Korean checks. **Dialogue QC** remains a separate mode. No remote service or generative model is used. Samples remain in memory only. **Clear rules** discards them. Loading an older style profile replaces the trained model. Train again to use AI review.
+
+**Evaluation.** Premiere 26.0.2 on macOS passed the synthetic warning, training, pick and SRT round trip. Separately, the offline test trained on three tracks of one episode. Across three other episodes, 459 cues matched unique boundaries after timing alignment. Both versions reproduced one of 43 edits through a standard Korean rule. The classifier made no extra suggestions. One large cut was flagged after seeing the reference. These alerts do not count as predictions. Two other episodes added 1,405 preservation checks. No gain in edit recall has been established.
 
 ### Dialogue QC · 0.8 preview
 
@@ -85,13 +93,21 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.8.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.9.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.9 로컬 AI 교정 시험판
+
+1. **납품 SRT**로 [초안](../examples/ai-draft.srt)을, **기준본 대조**로 [확정본](../examples/ai-final.srt)을 여세요. **의미 변화 ›**에서 예제의 3명과 5명 차이를 확인합니다. 시작과 종료가 양쪽에서 유일하게 일치하는 자막만 봅니다. 수치·부정·질문·의도 표현·일부 명칭·화자 표시·큰 폭의 축약을 규칙으로 표시합니다. 경고가 없어도 실제 의미와 원음은 직접 확인하세요.
+2. **패턴 학습** 후 **SRT / Review / QC TXT**에서 [새 자막](../examples/ai-new.srt)을 열고 **AI 교정**을 누릅니다. 패널은 한 쌍씩 학습합니다. 최근접 이웃 분류기가 같은 위치의 같은 응답어를 대상으로 인접 문장 종결 형태, 길이, 읽기 속도, 화자 표시 등을 비교합니다. 표시가 없으면 화자가 달라도 이웃으로 볼 수 있습니다. 유사 사례 중 생략이 2건 이상이면서 3분의 2 이상이고 후보가 하나일 때만 제안합니다.
+3. 원음을 듣고 **선택 → SRT 저장 → 폴더 선택 → 실행**으로 저장합니다. 전체 선택은 꺼져 있습니다. AI 교정은 기본 말자막 규칙과 함께 작동하며 기존 문맥 교정과 별도입니다. 외부 전송이나 생성형 모델 호출은 없습니다. 학습 사례는 세션에만 유지됩니다. **학습 지우기**나 기존 성향 불러오기로 사라지며 AI 교정에는 재학습이 필요합니다.
+
+Mac Premiere 26.0.2에서 가상 예제로 경고·학습·선택·저장을 검증했습니다. 별도 오프라인 검수에서는 이전 한 회차의 세 트랙을 합쳐 학습하고 다른 세 회차의 시간 일치 459쌍을 대조했습니다. 실제 변경 43건 중 두 버전이 기본 표기 규칙으로 1건을 맞혔고 신규 분류기 제안은 없었습니다. 확정본을 본 뒤 표시한 축약 경고 한 건은 예측에서 제외했습니다. 다른 두 회차에서 보존 1,405건을 추가 검사했습니다. 예측률 향상은 확인되지 않았습니다.
 
 ### v0.8 문맥 교정 시험판
 

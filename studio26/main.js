@@ -8,6 +8,8 @@ const {pack,restore,scan}=require('./queue.js');
 const {parse,openRows}=require('./queue.js');
 const el=id=>document.getElementById(id),fs=ux.storage.localFileSystem;
 const {modes,context,dictionary,speech,summary,textEdits,batch}=require('./speech.js');
+const {learnAI,aiPlan,auditMeaning}=require('./semantic.js');
+let signals=[],signalIndex=0;
 let model=null;
 const {dialoguePlan,readStyle,saveStyle,trainPatterns,patternPlan,learnTerms,referencePlan,presets,profile,audit,saveReports}=require('./delivery.js');
 let mode=modes[0];
@@ -28,6 +30,10 @@ function render(){
   el('mode').textContent=({keep:t('줄 유지','Keep lines'),talk:t('대화형','Dialogue'),wrap:t('길이 기준','Length')})[mode];
   el('context').disabled=!plan||!plan.mode;
   el('learn').disabled=!refText;
+  el('ai').textContent=t('AI 교정','AI review');
+  el('ai').disabled=!input||!model||!model.ai||!model.ai.size;
+  el('meaning').textContent=t('의미 변화 › ','Meaning › ')+signals.length;
+  el('meaning').disabled=!refText;
   el('dialogue').textContent=t('문맥 교정','Dialogue QC');
   el('saveStyle').textContent=t('성향 저장','Save style');
   el('readStyle').textContent=t('성향 열기','Load style');
@@ -52,7 +58,8 @@ function render(){
   const item=plan&&plan.items[i];
   if(item&&item.pattern){
     const p=item.pattern;
-    if(p.kind==='context')el('item').textContent+='\n'+t('원음 확인 ','Listen ')+p.gap+' ms · '+p.n+'/'+p.total;
+    if(p.kind==='knn')el('item').textContent+='\n'+t('유사 사례 중 생략 ','Nearby cuts ')+p.n+'/'+p.total+t(' · 원음 확인',' · Listen');
+    else if(p.kind==='context')el('item').textContent+='\n'+t('원음 확인 ','Listen ')+p.gap+' ms · '+p.n+'/'+p.total;
     else el('item').textContent+='\n'+p.n+'/'+p.total+' · '+(p.safe?t('개별 선택','Pick one'):t('검토만','Check only'))+' · '+p.from+' → '+(p.to||t('삭제','omit'));
   }
   el('pick').disabled=!item||!item.changed;
@@ -110,7 +117,7 @@ function qualityLabel(){
   return line;
 }
 function setPolicy(p){
-  policy=p;cursor=-1;refText=null;
+  policy=p;cursor=-1;refText=null;signals=[];signalIndex=0;
   if(qc)qc=audit(qcText,policy,null,terms,mode);
 }
 bind('preset',()=>setPolicy(presets[(presets.indexOf(policy)+1)%presets.length]));
@@ -124,15 +131,23 @@ bind('qc',async()=>{
   const f=await fs.getFileForOpening({types:['srt']});
   if(!f)return;
   const text=await f.read(),result=audit(text,policy,null,terms,mode);
-  refText=null;qc=result;qcName=f.name;qcText=text;cursor=-1;
+  signals=[];signalIndex=0;refText=null;qc=result;qcName=f.name;qcText=text;cursor=-1;
 });
 bind('ref',async()=>{
   if(!qc)throw Error('qc');
   const f=await fs.getFileForOpening({types:['srt']});
   if(!f)return;
   const ref=await f.read();
-  qc=audit(qcText,policy,ref,terms,mode);refText=ref;cursor=-1;
+  const changes=auditMeaning(qcText,ref);
+  qc=audit(qcText,policy,ref,terms,mode);signals=changes;signalIndex=0;refText=ref;cursor=-1;
   say(t('동일 시간만 대조 · 보고서에서 제외 건수 확인','Exact intervals only · check unmatched counts'));
+});
+bind('meaning',()=>{
+  if(!signals.length)return say(t('표시할 변화 없음 · 원음 확인 필요','No flags · verify audio'));
+  const r=signals[signalIndex];
+  signalIndex=(signalIndex+1)%signals.length;
+  const labels={number:'수치',negation:'부정',question:'질문',intent:'의도',identity:'명칭',speaker:'화자',short:'축약'};
+  say('QC #'+(r.i+1)+' · '+r.flags.map(k=>en?k:labels[k]).join(' ')+'\n'+r.a+' → '+r.b);
 });
 bind('transfer',()=>{
   if(!qc||!qc.stats||!qc.stats.differences)return;
@@ -248,7 +263,7 @@ bind('mode',()=>{
 });
 function switchMode(){
   mode=modes[(modes.indexOf(mode)+1)%modes.length];
-  if(plan&&plan.mode)plan=plan.dialogue?dialoguePlan(input,model,terms,mode):plan.patterns?patternPlan(input,model,terms,mode):speech(input,terms,mode);
+  if(plan&&plan.mode)plan=plan.ai?aiPlan(input,model.ai,terms,mode):plan.dialogue?dialoguePlan(input,model,terms,mode):plan.patterns?patternPlan(input,model,terms,mode):speech(input,terms,mode);
   if(qc)qc=audit(qcText,policy,refText,terms,mode);
   undo=null;cursor=-1;
   say(t('분절 기준 변경 · 시간 유지','Line policy changed · times preserved'));
@@ -262,8 +277,9 @@ bind('train',()=>{
   if(!refText)throw Error('qc');
   if(plan&&plan.patterns)return say(t('먼저 학습 지우기','Clear rules first'));
   const next=trainPatterns([[qcText,refText]]);
+  next.ai=learnAI([[qcText,refText]]);
   const s=next.stats;
-  model=next.rules.length||next.counts.length?next:null;
+  model=next.ai.size||next.rules.length||next.counts.length?next:null;
   say(t('대조 ','Pairs ')+s.paired+t(' · 삭제/추가/교체/공백 ',' · Cut/add/swap/space ')+
     [s.cut,s.insert,s.replace,s.space].join('/')+t(' · 세션 규칙 ',' · Session rules ')+next.rules.length+t(' · 문맥 통계 ',' · Edge counts ')+next.counts.length);
 });
@@ -287,10 +303,11 @@ bind('readStyle',async()=>{
   model=readStyle(await f.read());
   say(t('성향 교체 · 통계 ','Style replaced · counts ')+model.counts.length);
 });
-for(const key of ['predict','dialogue'])bind(key,()=>{
+for(const key of ['predict','dialogue','ai'])bind(key,()=>{
   if(!model)throw Error('qc');
   if(plan&&plan.items.some(x=>x.selected))return say(t('기존 선택을 먼저 저장하고 SRT를 다시 여세요','Save picks and reopen SRT first'));
-  plan=key==='dialogue'?dialoguePlan(input,model,terms,mode):patternPlan(input,model,terms,mode);
+  if(key==='ai'&&!model.ai)return say(t('초안과 기준본을 다시 학습하세요','Train with two SRT files'));
+  plan=key==='ai'?aiPlan(input,model.ai,terms,mode):key==='dialogue'?dialoguePlan(input,model,terms,mode):patternPlan(input,model,terms,mode);
   undo=null;
   i=Math.max(0,plan.items.findIndex(x=>x.pattern));
   const found=plan.items.filter(x=>x.pattern);

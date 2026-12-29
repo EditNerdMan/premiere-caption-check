@@ -1,6 +1,6 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
-[Premiere Pro 26.x · Caption Studio 26 v0.8 · Review Korean response words in context and save a local style profile](docs/studio26.md)
+[Premiere Pro 26.x · Caption Studio 26 v0.9 · Local AI review for Korean fillers and meaning-change alerts](docs/studio26.md)
 
 **[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Compare two SRTs](https://editnerdman.github.io/caption-tools/check-en.html#diff)** · **[Download Caption Check for Premiere 27.0+](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
