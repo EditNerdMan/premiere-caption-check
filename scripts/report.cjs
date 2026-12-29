@@ -1,7 +1,7 @@
 'use strict';
 
 // Only consume the structured comparison. No source captions or file paths.
-function renderReport(report,language,reviewOnly=false) {
+function renderReport(report,language,reviewOnly=false,stage=0,offset=0) {
   const t=(ko,en)=>language==='ko'?ko:en;
   const labels={
     unchanged:t('유지','Unchanged'),added:t('추가','Added'),removed:t('삭제','Removed'),
@@ -22,14 +22,18 @@ function renderReport(report,language,reviewOnly=false) {
     duplicate_timing:t('동일 시각에 반복된 대사를 원음과 대조하세요.','Check identical copies against the audio.'),
     alignment_limit:t('기준 대사 주변을 짧게 나눠 다시 비교하세요.','Compare shorter sections around a known match.')
   };
-  const lines=[t('Caption Diff · 자막 비교','Caption Diff · Caption comparison'),
-    t('원본','Original')+' '+report.before+' → '+t('수정본','Revision')+' '+report.after,
+  const names=[t('원본','Original'),t('중간본','Intermediate'),t('최종본','Final')];
+  const original=stage ? names[stage-1] : names[0];
+  const revision=stage ? names[stage] : t('수정본','Revision');
+  const phase=stage?t(stage+'단계','Stage '+stage):'';
+  const lines=[stage?phase+' · '+original+' → '+revision:t('Caption Diff · 자막 비교','Caption Diff · Caption comparison'),
+    original+' '+report.before+' → '+revision+' '+report.after,
     Object.entries(labels).map(([key,label])=>label+' '+report.counts[key]).join(' · '),
     t('시각은 SRT 기준입니다. 자동 추정 결과를 원음과 대조하세요.',
       'Times follow the SRT files. Verify estimated matches against the audio.')];
   const delta=n=>(n>0?'+':'')+n+' ms';
   const range=r=>r.start+' → '+r.end;
-  const sides=[['before',t('원본','Original')],['after',t('수정본','Revision')]];
+  const sides=[['before',original],['after',revision]];
   for (const [reason,n] of Object.entries(report.reviewReasons)) lines.push(issues[reason]+' '+n);
   // A heavy recut can leave no ambiguous groups but many unmatched cues.
   // This is a manual spot-check prompt, not a change to matching or exit codes.
@@ -42,7 +46,7 @@ function renderReport(report,language,reviewOnly=false) {
   lines.push('',reviewOnly?t('검토 대상만','Review only'):t('전체 변경','All changes'));
   if (!report.changes.length) lines.push(reviewOnly?t('검토 대상 없음','No ranges flagged'):t('변경 없음','No changes'));
   for (const [index,row] of report.changes.entries()) {
-    lines.push('',(index+1)+'. '+(row.reason?reasons[row.reason]:labels[row.type]));
+    lines.push('',(offset+index+1)+'. '+(stage?phase+' · ':'')+(row.reason?reasons[row.reason]:labels[row.type]));
     for (const [key,name] of sides) {
       const pos=row[key],end=row[key+'End'],time=row[key+'Time'];
       if (pos==null) continue;
@@ -71,4 +75,11 @@ function renderReport(report,language,reviewOnly=false) {
   }
   return lines.join('\n');
 }
-module.exports={renderReport};
+function renderStages(stages,language,reviewOnly=false) {
+  const intro=language==='ko'
+    ? 'Caption Diff · 단계별 비교\n같은 자막이 두 단계에 모두 포함될 수 있습니다. 각 단계의 건수를 따로 확인하세요.'
+    : 'Caption Diff · Compare versions\nA cue can change twice. Read each stage separately.';
+  return [intro,renderReport(stages[0],language,reviewOnly,1),
+    renderReport(stages[1],language,reviewOnly,2,stages[0].changes?.length ?? 0)].join('\n\n');
+}
+module.exports={renderReport,renderStages};

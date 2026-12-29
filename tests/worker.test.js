@@ -58,3 +58,25 @@ test('malformed or oversized requests fail privately and the next request succee
     assert.deepEqual(run(data),{ok:false});
   assert.equal(run(input).counts.split,1);
 });
+for(const language of ['en','ko']) test(language+' staged reports match both CLI passes in every view',()=>{
+  const run=worker();
+  const names=['groups-original','groups-gap','groups-revision'];
+  const [before,intermediate,after]=names.map(load);
+  for(const view of ['all','review','summary']){
+    const result=run({before,intermediate,after,language,view});
+    assert.deepEqual(result.stages.map(x=>x.review),[1,0]);
+    assert.equal(result.counts,undefined);
+    const cli=spawnSync(process.execPath,['scripts/caption-diff.cjs','--stages','--report='+language,
+      ...(view==='all'?[]:[view==='review'?'--review-only':'--summary']),...names.map(file)],{encoding:'utf8'});
+    assert.equal(cli.status,3);
+    assert.equal(cli.stdout,result.text+'\n');
+    assert.doesNotMatch(result.text,/Ready|gate|examples|출발할/);
+    if(view==='all')assert.match(result.text,/3\. (Stage 2|2단계)/);
+    if(view==='review')assert.match(result.text,/No ranges flagged|검토 대상 없음/);
+    if(view==='summary')assert.doesNotMatch(result.text,/00:00|#|120 ms/);
+  }
+  assert.deepEqual(run({before,after,intermediate:'Private',language}),{ok:false});
+  assert.deepEqual(run({before,after,intermediate:'a'.repeat(2000001),language}),{ok:false});
+  const result=run({before:after,intermediate:before,after:intermediate,language});
+  assert.deepEqual(result.stages.map(x=>x.review),[0,1]);
+});

@@ -16,6 +16,8 @@
 
 ## Caption Diff로 수정본 검토하기
 
+[세 버전 비교 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)에서 1단계에 생긴 120ms 공백이 2단계에서 어떻게 없어지는지 확인하세요.
+
 [웹에서 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)을 열고 **상세 예시 보기**를 누르세요. 수정본의 1번과 2번 사이에는 120ms 공백이 있고, 뒤쪽 두 자막은 하나로 합쳐졌습니다. **검토 구간만 보기**로 공백을 찾은 뒤 **TXT 저장**을 누르면 현재 보고서를 저장합니다. **자막 번호와 시각을 뺀 요약**을 선택하면 집계와 검토 사유만 저장합니다. 모든 보기에서 대사와 파일명은 제외됩니다.
 
 [공백 예시](https://editnerdman.github.io/caption-tools/check.html?sample=gap#diff)에서 검토 구간만 봐도 120ms 공백이 보이나요? [GitHub 공개 이슈에 결과를 남겨 주세요](https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md). 가상 예시만 사용하고 파일, 화면 캡처, 보고서는 올리지 마세요.

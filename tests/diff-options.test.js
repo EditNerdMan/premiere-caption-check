@@ -47,3 +47,24 @@ test('separator preserves filenames that look like flags',t=>{
   assert.equal(result.status,0);
   assert.deepEqual(JSON.parse(result.stdout).changes,[]);
 });
+test('stages preserve per-pass JSON, reject missing inputs and never print partial results',()=>{
+  const base='examples/groups-original.srt',gap='examples/groups-gap.srt';
+  const ok=run(['--stages','--summary',base,base,base]);
+  assert.equal(ok.status,0);
+  const stages=JSON.parse(ok.stdout).stages;
+  assert.deepEqual(stages.map(x=>x.counts.unchanged),[4,4]);
+  assert.ok(stages.every(x=>!x.changes));
+  const later=run(['--stages','--review-only',base,base,gap]);
+  assert.equal(later.status,3);
+  assert.deepEqual(JSON.parse(later.stdout).stages.map(x=>x.changes.length),[0,1]);
+  for(const [args,message] of [
+    [[base,gap],/intermediate/],[[base,'Private',gap],/Intermediate/],
+    [[base,gap,'Private'],/Final/],[[base,base,gap,gap],/intermediate/]
+  ]){
+    const result=run(['--stages',...args]);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,message);
+    assert.doesNotMatch(result.stderr,/Private/);
+  }
+});

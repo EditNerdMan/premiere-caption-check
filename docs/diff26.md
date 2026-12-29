@@ -23,6 +23,25 @@ The included English pair has three cues. Cue 2 starts 200 ms later and ends 700
 
 On macOS with Premiere Pro 26.0.2, the preview installed alongside Caption Check. Both sample files were opened using the real UXP picker. Korean and English views displayed the same cue number and offsets. Windows, other host versions and production workloads are unverified. This preview reads exported SRT files. It cannot change a sequence or write back to an SRT.
 
+## Compare three versions · 세 버전 비교
+
+[Try three versions](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff) to see a 120 ms gap appear in the first edit and disappear in the second.
+
+Choose the original and the final revision in the two main file slots. Select **Intermediate SRT (optional)** in Caption Diff, then **Analyze selected files**. **Remove intermediate** keeps the other files for a direct comparison. The separate issue-count checker above always uses just the two main files.
+
+[세 버전 비교 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)에서 1단계에 생긴 120ms 공백이 2단계에서 어떻게 없어지는지 확인하세요.
+
+위쪽의 원본과 수정본 칸에는 처음과 마지막 파일을 넣고, Caption Diff의 **중간본 SRT**에 중간 파일을 넣어 **선택 파일 분석**을 누르세요. **중간본 빼기**로 두 파일 비교로 돌아갈 수 있습니다. 위쪽 건수 비교는 원본과 수정본만 사용합니다.
+
+```sh
+node scripts/caption-diff.cjs --stages --report=en examples/groups-original.srt examples/groups-gap.srt examples/groups-revision.srt
+node scripts/caption-diff.cjs --stages --report=ko --review-only examples/groups-original.srt examples/groups-gap.srt examples/groups-revision.srt
+```
+
+The CLI takes original, intermediate and final files in chronological order. Each stage uses grouping. Without a language flag, JSON has two ordered reports under `stages`. Exit 3 means either stage needs review. An input error returns 2 with no partial report. Both stages use the same view. Report entry numbers continue across stages, while cue numbers refer to the named file.
+
+명령줄 파일 순서는 원본, 중간본, 최종본입니다. 두 단계 중 하나라도 검토 구간이 있으면 종료 코드는 3입니다. 입력 오류는 2이며 일부 결과만 출력하지 않습니다. 같은 자막이 두 번 바뀔 수 있어 두 단계의 개수를 더하면 최종 변경 건수와 다를 수 있습니다. 단계별 비교는 웹과 명령줄에서 사용할 수 있습니다.
+
 ## Local text report · 한영 자막 검토 보고서
 
 | Browser report · 웹 보고서 | CLI option · 명령줄 옵션 | Gap sample · 공백 예시 |
@@ -247,7 +266,9 @@ Run `node scripts/build-worker.cjs > caption-diff-worker.js` from the repository
 
 Send a message with `before` and `after` as decoded UTF-8 SRT strings, `language` as `ko` or `en` and `view` as `all` (default), `review` or `summary`. Each input is limited to 2,000,000 UTF-8 bytes and 10,000 cues. Check file sizes and decode strictly before sending the strings.
 
-A successful reply contains `ok: true`, whole-file `counts` and plain report `text`. A positive `counts.review` means manual review is needed. Invalid requests return only `ok: false`. Render with `textContent` and terminate the worker after processing or when the selection changes. The worker does not read files, fetch resources or persist the captions.
+For three versions, add the SRT string `intermediate` and use `after` for the final version. Successful replies include `ok: true`, report `text` and a `stages` array of two count objects, in chronological order. Check each stage’s `review` separately.
+
+A successful two-file reply contains `ok: true`, whole-file `counts` and plain report `text`. A positive `counts.review` means manual review is needed. Invalid requests return only `ok: false`. Render with `textContent` and terminate the worker after processing or when the selection changes. The worker does not read files, fetch resources or persist the captions.
 
 브라우저용 비교 모듈은 원본과 수정본을 기기에서 비교하고 한영 보고서를 반환합니다. 파일당 UTF-8 기준 2MB와 자막 1만 개까지 처리합니다. 검토할 구간이 있어도 비교는 성공할 수 있습니다. 오류가 발생하면 원문과 오류 세부 내용을 반환하지 않습니다.
 
