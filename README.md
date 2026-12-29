@@ -1,6 +1,6 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
-[Premiere Pro 26.x · Caption Studio 26 v0.6 · Korean editing profiles, dialogue context and private glossary drafts](docs/studio26.md)
+[Premiere Pro 26.x · Caption Studio 26 v0.7 · Learn recurring edits locally and review them on a new SRT](docs/studio26.md)
 
 **[Check an SRT in your browser](https://editnerdman.github.io/caption-tools/check-en.html)** · **[Compare two SRTs](https://editnerdman.github.io/caption-tools/check-en.html#diff)** · **[Download Caption Check for Premiere 27.0+](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 

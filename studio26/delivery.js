@@ -16,8 +16,8 @@ function profile(data){
   return p;
 }
 function ratio(x,y){return y?Number((100*x/y).toFixed(2)):null;}
-function compare(source,reference,terms=[],transfer=false,mode='keep'){
-  const left=speech(source,terms,mode).items,right=speech(reference).items;
+function compare(source,reference,terms=[],transfer=false,mode='keep',model=null){
+  const left=(model?patternPlan(source,model,terms,mode):speech(source,terms,mode)).items,right=speech(reference).items;
   const index=items=>{
     const m=new Map();
     for(const {a} of items){
@@ -32,7 +32,7 @@ function compare(source,reference,terms=[],transfer=false,mode='keep'){
     const items=left.map(({a})=>{
       const key=a.ms+'-'+a.end,body=from.get(key),ref=to.get(key);
       const changed=Boolean(body&&ref&&body!==ref);
-      return {a,b:{...a,body:changed?ref:a.body},changed,selected:false};
+      return {a,paired:Boolean(body&&ref),b:{...a,body:changed?ref:a.body},changed,selected:false};
     });
     return {text:source,speech:true,items};
   }
@@ -129,3 +129,76 @@ function learnTerms(source,reference){
   return accepted;
 }
 module.exports={learnTerms,referencePlan:(a,b)=>compare(a,b,[],true),presets,profile,compare,audit,reports,saveReports};
+
+// Learn bounded, literal word spans. No regex or executable rules from files.
+function spanChange(a,b){
+  const x=a.split(' '),y=b.split(' ');
+  let i=0,j=0;
+  while(i<x.length&&x[i]===y[i])i++;
+  while(j<Math.min(x.length,y.length)-i&&x[x.length-j-1]===y[y.length-j-1])j++;
+  const from=x.slice(i,x.length-j).join(' '),to=y.slice(i,y.length-j).join(' ');
+  const edge=!i?'start':!j?'end':'mid';
+  const kind=!from?'insert':!to?'cut':from.replace(/ /g,'')===to.replace(/ /g,'')?'space':'replace';
+  return {from,to,edge,kind};
+}
+function location(body,r){
+  const full=' '+body+' ',key=' '+r.from+' ',pos=full.indexOf(key);
+  if(pos<0||full.indexOf(key,pos+1)>=0)return -1;
+  return (pos===0?'start':pos+r.from.length===body.length?'end':'mid')===r.edge?pos:-1;
+}
+const simple=s=>/^[가-힣A-Za-z0-9]+(?: [가-힣A-Za-z0-9]+){0,2}$/.test(s)&&s.length<=24;
+const risky=s=>/[0-9]|^(안|못|아니|없|않)| (안|못|아니|없|않)|않|없|말아|말자|금지|불가|절대/.test(s);
+const plain=s=>s.length<=180&&!/[\n<>\[\]{}@/:]|  |^[-–—]|www\./.test(s);
+function trainPatterns(pairs){
+  const samples=[],seen=new Set(),pool=new Map();
+  const stats={cut:0,insert:0,replace:0,space:0,paired:0};
+  for(const [source,reference] of pairs){
+    const rows=compare(source,reference,[],true).items;
+    for(const {a,b,paired} of rows){
+      if(!paired)continue;
+      const k=a.ms+'-'+a.end;
+      const x=a.body.normalize('NFC'),y=b.body.normalize('NFC');
+      const id=JSON.stringify([k,x,y]);
+      if(seen.has(id))continue;
+      seen.add(id);stats.paired++;
+      if(plain(x))samples.push(x);
+      if(x===y)continue;
+      const r=spanChange(x,y);
+      stats[r.kind]++;
+      if(!plain(x)||!plain(y)||!simple(r.from)||(r.to&&!simple(r.to))||location(x,r)<0)continue;
+      const key=JSON.stringify(r);
+      if(!pool.has(key))pool.set(key,{...r,n:0});
+      pool.get(key).n++;
+    }
+  }
+  const rules=[];
+  for(const r of pool.values()){
+    if(r.n<2)continue;
+    const hits=samples.filter(x=>location(x,r)>=0);
+    const support=r.n;
+    if(support*2<hits.length)continue;
+    const safe=support===hits.length&&r.kind==='space'&&!risky(r.from)&&!risky(r.to);
+    rules.push({...r,total:hits.length,safe});
+    if(rules.length>=100)break;
+  }
+  return {rules,stats};
+}
+function patternPlan(text,model,terms=[],mode='keep'){
+  const plan=speech(text,terms,mode);
+  plan.patterns=true;
+  for(const row of plan.items){
+    const x=row.a.body;
+    if(row.changed||!plain(x)||row.flags.includes('protected')||terms.some(pair=>pair.some(w=>x.includes(w))))continue;
+    const hits=model.rules.filter(r=>location(x,r)>=0);
+    if(hits.length!==1)continue;
+    const r=hits[0];
+    row.pattern=r;row.flags.push('pattern');
+    if(r.safe){
+      row.b.body=x.replace(r.from,r.to);
+      row.changed=true;
+    }
+  }
+  return plan;
+}
+module.exports.trainPatterns=trainPatterns;
+module.exports.patternPlan=patternPlan;

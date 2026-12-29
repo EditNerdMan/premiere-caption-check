@@ -1,8 +1,18 @@
-# Caption Studio 26 · UXP preview 0.6.0
+# Caption Studio 26 · UXP preview 0.7.0
 
-[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.6.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
+[Download CCX](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.7.0.ccx) · [SHA-256](../packages/studio26/SHA256SUMS) · [Web tools](https://editnerdman.github.io/caption-tools/check-en.html)
 
 Open the CCX with Creative Cloud Desktop. In Premiere Pro 26.x, open Window → UXP Plugins → EditNerdMan Caption Studio 26 → Caption Studio 26. Previous plugins stay installed. Choose a dedicated local output folder when prompted. There is no network permission.
+
+### Learn recurring edits · 0.7 preview
+
+1. Choose [draft](../examples/pattern-draft.srt) under **QC SRT** and [approved example](../examples/pattern-final.srt) under **Reference**. Press **Learn**. The panel replaces the session rules using this pair only. Training counts cuts, additions, substitutions and spacing changes on unique, identical time intervals.
+2. Open the [new example](../examples/pattern-review.srt) through **SRT / Review / QC TXT**. Choose **Patterns** and step through matches with **Flag ›**. The fraction shows supporting changes over matching contexts. Check the first spacing suggestion individually. The second number change is a hint only. Bulk selection is disabled in this view. Save selected changes before switching views or clearing rules.
+3. **Clear rules** removes this session model and its pattern picks. Input and QC files remain open. No background training, network transfer or persistent model. Reports and batch QC use the ordinary rules.
+
+The engine matches a unique span of up to three whole words at the same position (start, middle or end). It requires at least two examples and at least half of matching contexts. Only consistent spacing edits that pass the numeric and negation checks can be picked as learned edits. Check meaning and names against audio. Existing suggestions and protected terms take precedence.
+
+**Independent evaluation.** Rules from three tracks of one earlier episode were pooled offline before scoring six other episodes. Of 6,583 paired cues, 6,364 were unchanged and had zero proposed edits in both versions. All 219 differences came from one episode. Neither version predicted any exactly. Three advisory flags included one changed cue. These are text comparisons of project versions, without full audio review. The panel handles one training pair at a time.
 
 ### Personal editing preferences · 0.6
 
@@ -65,13 +75,23 @@ Rebuild with `python3 scripts/studio26.py` and test with `node --test tests/*.te
 
 ## 한국어 안내
 
-[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.6.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
+[설치 파일](https://github.com/EditNerdMan/premiere-caption-check/raw/refs/heads/main/packages/studio26/Caption-Studio-26-0.7.0.ccx)을 Creative Cloud Desktop으로 여세요. Premiere 26.x에서 창 → UXP 플러그인 → EditNerdMan Caption Studio 26 → Caption Studio 26을 선택합니다.
 
 - 연습용 프로젝트를 저장하고 영상이 있는 시퀀스에서 **연결**을 누르세요. 영상·오디오·캡션 트랙 수와 프레임 속도를 확인합니다. **예시 → 다음 → 이동**으로 2.8초를 확인하세요. **복귀**는 연결할 때의 재생 위치로 돌아갑니다.
 - UTF-8 SRT, [Caption Review](https://editnerdman.github.io/caption-tools/check.html#diff)의 전달용·미해결 TXT, [Translate QC](https://editnerdman.github.io/caption-tools/check.html#translate)의 전체·검토 요청 TXT를 지원합니다. 개인용 JSON은 지원하지 않습니다. SRT 검사 기준은 초당 12자입니다. 0초를 시퀀스 시작으로 보고 가장 가까운 프레임에 맞춥니다. 수정본 시작 시각을 우선하고 삭제 항목은 원본 시각, 번역 검수는 대응 구간 시작을 사용합니다.
 - 승인·수정·보류·미검토 결정을 바꾸고 목록 교체나 종료 전에 **기록**으로 순번·시각·상태를 TSV에 내보내세요. 자동 저장과 TSV 재입력은 지원하지 않습니다.
 - **복제 + 마커 → 실행**으로 미검토·수정 필요·보류 1~250건을 복제 시퀀스에 표시합니다. 원본에는 마커를 쓰지 않습니다. 복제와 마커는 두 단계여서 오류가 나면 프로젝트 빈에 복제본이 남았는지 먼저 확인하세요. 시퀀스 길이가 같은 편집은 감지하지 못할 수 있으므로 시각을 대조하세요.
 - **SRT 가져오기 → 실행**은 수정본을 프로젝트 루트 빈에 추가합니다. 기존 캡션을 덮어쓰지 않으며 트랙 배치는 편집자가 결정합니다. 프로젝트 저장은 수동입니다.
+
+### v0.7 교정 패턴 학습 시험판
+
+1. **납품 SRT**에서 [가상 초안](../examples/pattern-draft.srt), **기준본 대조**에서 [가상 확정본](../examples/pattern-final.srt)을 열고 **패턴 학습**을 누릅니다. 시각이 양쪽에서 한 번씩만 등장하고 시작과 끝이 같은 문구를 대조합니다. 다시 학습하면 현재 한 쌍으로 규칙을 교체합니다.
+2. **SRT / Review / QC TXT**로 [새 검토 예제](../examples/pattern-review.srt)를 열고 **패턴 검토 → 후보 ›**로 이동합니다. 분수는 같은 위치에 해당 표현이 나온 횟수 중 같은 교정을 한 횟수입니다. 첫 자막은 띄어쓰기를 개별 선택할 수 있고 두 번째 숫자 변경은 검토만 가능합니다. 전체 선택은 비활성화됩니다.
+3. 화면을 바꾸거나 **학습 지우기**를 누르기 전에 선택한 수정안을 저장하세요. 학습을 지우면 패턴과 해당 선택이 사라지고 입력과 대조 파일은 열려 있습니다. 패턴은 세션 메모리에만 남습니다. 보고서와 일괄 검사는 기존 규칙을 사용합니다.
+
+문장 처음·중간·끝에서 한 번만 등장한 최대 세 어절을 봅니다. 같은 교정이 두 번 이상이고 해당 문맥의 절반 이상이면 검토 후보로 삼습니다. 일관된 띄어쓰기 변경 중 숫자·부정 표현 검사를 통과한 경우만 학습 제안을 선택할 수 있습니다. 기존 제안과 보호어를 우선하며 의미와 이름은 원음으로 확인하세요.
+
+별도 6개 회차 검수에서는 이전 한 회차의 세 트랙을 오프라인에서 합쳐 학습했습니다. 패널은 한 번에 한 쌍을 학습합니다. 대조한 6,583건 중 원문 동일 6,364건에서 두 버전 모두 수정 제안이 없었습니다. 한 회차에서 나온 변경 219건은 두 버전 모두 예측하지 못했습니다. 검토 알림 3건 중 1건만 실제 변경과 겹쳤습니다. 편집본 간 문구 대조 결과이며 전편 청취는 포함하지 않았습니다.
 
 ### v0.6 개인 편집 설정
 
