@@ -1,5 +1,7 @@
 # 프리미어 프로용 EditNerdMan Caption Check
 
+[Premiere Pro 26.x 전용 Caption Studio 26 설치 및 사용법](studio26.md)
+
 **[설치 없이 SRT 검사](https://editnerdman.github.io/caption-tools/check.html)** · **[두 자막 파일 비교](https://editnerdman.github.io/caption-tools/check.html#diff)** · **[Premiere 27.0 이상용 Caption Check 내려받기](https://github.com/EditNerdMan/premiere-caption-check/releases/latest)**
 
 **120ms 공백을 찾을 수 있나요?** [가상 예시로 도전하기](https://editnerdman.github.io/caption-tools/check.html?sample=gap#diff) · [편집자 10명 공개 테스트 참여하기](https://github.com/EditNerdMan/premiere-caption-check/issues/2). 설치와 업로드 없이 진행합니다. 실제 자막과 화면 캡처는 올리지 마세요.
