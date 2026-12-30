@@ -124,6 +124,11 @@ def main():
     cmd, path, dest, *options = sys.argv[1:]
     out = Path(dest)
     src = Path(path)
+    import story_memory
+
+    if cmd == "learn":
+        story_memory.learn(src, out, options[0] if options else None)
+        return
     if cmd == "approved":
         plan = s.read(src / "plan.json")
         ready = review(plan, s.read(src / "votes.json"))
@@ -219,11 +224,19 @@ def main():
                 plan["design"].get("paired", {}).get("spacing", 8),
             )
             plan["writer"] = "review"
+    plan["digest"] = fingerprint(src)
+    plan["notes"], plan["held_personal"] = story_memory.personalize(
+        plan["notes"],
+        words,
+        s.read(src / "cuts.json"),
+        duration,
+        plan["design"],
+        plan["digest"],
+    )
     plan["notes"], plan["held_overlay"] = pair_cues.screen_guard(
         plan["notes"], s.read(src / "vision.json")
     )
     plan["script"] = [n["cue"] for n in plan["notes"]]
-    plan["digest"] = fingerprint(src)
     s.dump(out / "local.json", {"source": str(src.resolve())})
     s.dump(out / "plan.json", plan)
     s.dump(out / "votes.json", rows_for(plan))

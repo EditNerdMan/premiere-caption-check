@@ -43,6 +43,47 @@ def features(words, x):
                 [
                     1.0,
                     float(t == a),
+                    float(token.endswith("?")),
+                    float("!" in context),
+                    min(1, max(0, a - words[i - 1][1])) if i else 0.0,
+                    float(
+                        bool(
+                            re.search(
+                                r"^(네|와|아|오|어|헉|아니|진짜|뭐)[?!., ]*$",
+                                token.strip(),
+                            )
+                        )
+                    ),
+                    float(
+                        bool(
+                            re.search(
+                                "하지만|반전|설마|잠깐|사실|드디어|갑자기|그런데|근데",
+                                context,
+                            )
+                        )
+                    ),
+                    float(
+                        bool(
+                            re.search("맞아요|그렇죠|맞습니다|그럼|감사|안녕", context)
+                        )
+                    ),
+                    float(
+                        any("?" in u[2] for u in words[i + 1 : i + 3] if u[0] - b < 1)
+                    ),
+                    float(np.std(x[k - 24 : k + 24]).clip(0, 5)),
+                    float(
+                        np.clip(
+                            np.mean(x[k : k + 24])
+                            - np.median(x[max(0, k - 150) : k + 50]),
+                            -5,
+                            5,
+                        )
+                    ),
+                    float(
+                        np.clip(
+                            np.mean(x[k + 12 : k + 36]) - np.mean(x[k : k + 12]), -5, 5
+                        )
+                    ),
                     min(1, gap),
                     min(1, b - a),
                     float(p),
@@ -114,23 +155,33 @@ def recover(words, x, decisions, weights, protected=(), mixed=True):
             continue
         out.append({"at": t, "why": "추가 청취 · 대사 겹침과 원음 확인", "play": False})
         used.append(t)
-        if len(out) >= max(1, int(len(x) / 50 / 10)):
+        if len(out) >= max(1, int(len(x) / 50 / 20)):
             break
     return sorted(out, key=lambda r: r["at"])
 
 
 # Fitted only on isolated dialogue / event times. No source text or waveform.
 WEIGHTS = [
-    -0.590182,
-    -0.009899,
-    -0.033157,
-    -0.175734,
-    -1.255295,
-    0.932406,
-    -0.046512,
-    -0.025238,
-    -0.506251,
-    0.206691,
+    -2.286096,
+    -0.045538,
+    -0.534032,
+    -0.453989,
+    0.145376,
+    0.02798,
+    0.051332,
+    0.196298,
+    -0.092979,
+    0.424097,
+    -0.058822,
+    0.041898,
+    0.056633,
+    -0.114758,
+    -1.153482,
+    0.844634,
+    -0.043453,
+    0.432232,
+    -0.075213,
+    0.285183,
 ]
 
 

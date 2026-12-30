@@ -170,6 +170,15 @@ struct Studio: View {
     @State var reviewing=false
     @State var dryTrack=false
     @State var seriesLock=""
+    func learnReview(){
+        guard let source=choose(true) else{return}
+        let dest=child(source,"Personal-"+UUID().uuidString+".json")
+        let args=["operator_review.py","learn",source,dest]+(seriesLock.isEmpty ? []:[seriesLock])
+        task(args){_ in
+            seriesLock=dest
+            status="개인 설정 적용 · 다음 실행에는 이 파일을 선택하세요 · "+dest
+        }
+    }
     func launchReview(_ src:String) {
         let dest=URL(fileURLWithPath:src).deletingLastPathComponent().appendingPathComponent("Review-"+UUID().uuidString).path
         let args=["operator_review.py","draft",src,dest]+(dryTrack ? ["--dry-dialogue"]:[])+(seriesLock.isEmpty ? []:["--series",seriesLock])
@@ -374,8 +383,9 @@ struct Studio: View {
                 Spacer()
                 Menu("연출"){
                     Toggle("분리된 대사 트랙 확인",isOn:$dryTrack)
-                    Button("프로그램 디자인 고정 파일 선택"){if let file=choose(){seriesLock=file}}
-                    Button("디자인 자동 선택"){seriesLock=""}
+                    Button("내 검토 폴더 학습 · 현재 설정에 추가"){learnReview()}
+                    Button("프로그램 디자인·개인 설정 선택"){if let file=choose(){seriesLock=file}}
+                    Button("개인 설정 해제 · 디자인 자동 선택"){seriesLock=""}
                     Button("검토 이어가기"){if let dir=choose(true){player.pause();reviewPath=dir;reviewing=true}}
                     Button("다른 분석 폴더로 실행"){if let dir=choose(true){launchReview(dir)}}
                 }
