@@ -109,3 +109,24 @@ Run the existing draft command with `--no-writer --personal-writer /private/adap
 * writer-output.json includes rejected generations. Free generations never enter the timeline. Only pattern-based alternatives ranked by adapter loss are eligible for draft placement after timing, visibility and overlap checks. Their wording is authored in code. Always check context before approving.
 * sound-evidence.json gives the category, offset and raw project value when supported. cut-review.json lists optional listening points from an aligned stem. Reference peaks are measured dBFS, never gain commands. The observed fraction is descriptive. Neither list triggers playback.
 * To build a per-show index use editor_memory.library with a mapping from sequence keys to (project path, extracted project data) and samples keyed by (sequence key, graphic ID). Check source_digest before using pointers. match_card checks text, time and ambiguity. A still cannot recover editable animation.
+
+
+### Local scene archive, placement and review
+
+Keep project snapshots, transcripts and all derived JSON outside the repository. Work on copies. Archive the entire Premiere project with scene_bank.restore(source, new_file, expected_sha256). This preserves native text and motion data. Linked media, third-party effects and installed fonts still need separate verification. The program index maps program names to scene_bank.locate records from editor_memory.library. A verified archived path can be recorded as project_copy.
+
+```sh
+python scene_bank.py restore index.json Show sequence-key 1234 review.prproj
+python scene_bank.py fit training.json profiles --program Show
+python operator_review.py draft input output --series series.json --no-writer --scene-bank profiles/bundle.json --timeline-preview
+```
+
+Use the installed Python environment. Each manifest input needs an episode key, a program and the path to a project_memory extraction. Optional rows and observations must correspond in order, one observation per sampled title. Words are timestamped ASR tokens. Split all versions of a test episode out before fitting.
+
+```json
+{"exclude":["held-out"],"inputs":[{"program":"Show","episode":"train-A","project":"timeline.json","rows":"titles.json","observations":"screen.json","words":"words.json"}]}
+```
+
+The local statistical model learns punctuation, length and ending preferences from candidate editorial graphics near prior dialogue. It ranks authored alternatives. Context links are hypotheses. OCR evidence in linked.json is separate. Never count all spoken subtitles as independently authored jokes. This workflow does not update the optional neural adapter.
+
+Sound labels use nearby linked events. A missing event is a proxy for holding a cue, not confirmed intent. sound-audit.json evaluates by leaving out one source project at a time. The sound list is for listening only. No gain is inferred from proprietary raw volume. Review dialogue-review.srt against its confidence and reading-speed flags. Timeline previews omit graphics flagged for collisions. For time saved, use paired_time only with approved outputs for the same source and scope, measuring active labor including fixes. A negative result means more work.

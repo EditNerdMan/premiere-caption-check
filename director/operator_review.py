@@ -294,6 +294,19 @@ def main():
             duration,
             s.read(src / "vision.json"),
         )
+    if "--scene-bank" in options:
+        import scene_bank
+
+        scene_bank.apply(
+            s.read(Path(options[options.index("--scene-bank") + 1])),
+            plan,
+            words,
+            s.read(motion),
+            s.read(src / "cuts.json"),
+            duration,
+            s.read(src / "vision.json"),
+            out,
+        )
     references = project_memory.advise(plan, duration)
     if habits:
         finishing_memory.filter_sound(

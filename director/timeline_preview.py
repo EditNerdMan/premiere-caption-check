@@ -45,6 +45,7 @@ def export(src, out, plan):
     shutil.copyfile(src / "picture.mp4", out / "picture.mp4")
     style = plan["design"]
     rows = []
+    held = []
     for i, (a, b, role, text, _) in enumerate(plan["script"], 1):
         start, end = round(a * fps), round(b * fps)
         if (
@@ -74,10 +75,13 @@ def export(src, out, plan):
             raise ValueError("Lower third overlap")
         if len(text) / (b - a) > 12:
             flags.append("speed")
+        if "bank" in plan and "collision" in flags:
+            held.append(dict(row, flags=flags))
+            continue
         row.update(x=pos[0], y=pos[1], flags=flags)
         canvas = Image.new("RGBA", (1920, 1080))
         canvas.alpha_composite(tile, pos)
-        canvas.save(out / f"cards/{i:04}.png")
+        canvas.save(out / f"cards/{len(rows) + 1:04}.png")
         rows.append(row)
     original = src / "program.wav"
     before = soundstage.meter(original)
@@ -91,6 +95,7 @@ def export(src, out, plan):
         out / "audit.json",
         {
             "status": "REVIEW",
+            "held": held,
             "rows": rows,
             "before": before,
             "after": after,
