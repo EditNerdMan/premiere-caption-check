@@ -278,6 +278,22 @@ def main():
         )
     import project_memory
 
+    if "--personal-writer" in options:
+        import editor_memory
+
+        plan["personal_writer"] = editor_memory.review(
+            out,
+            Path(options[options.index("--personal-writer") + 1]),
+            python,
+            model,
+            words,
+            s.read(motion),
+            plan["notes"],
+            plan["mixed"],
+            s.read(src / "cuts.json"),
+            duration,
+            s.read(src / "vision.json"),
+        )
     references = project_memory.advise(plan, duration)
     if habits:
         finishing_memory.filter_sound(

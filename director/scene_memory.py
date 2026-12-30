@@ -337,7 +337,11 @@ def trim(notes):
         text = cue[3]
         line = note["source"]
         reason = None
-        if re.search(r"노\s*코멘트", line) and "왜" in line:
+        if text.endswith(", 그 이유는?") and text.split(",")[0].endswith(
+            ("시", "이유", "하는", "되는")
+        ):
+            reason = "incomplete-question"
+        elif re.search(r"노\s*코멘트", line) and "왜" in line:
             cue[3] = "묵비권은 잠시만"
         elif "타이밍" in line and "놓" in line:
             cue[3] = "타이밍은 한발 먼저"

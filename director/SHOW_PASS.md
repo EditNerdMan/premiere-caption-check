@@ -99,3 +99,13 @@ Use `python scene_memory.py series.json manifest.json learned.json`. Paths in th
 * Optional `cards` entries pair a `titles` file of native graphic observations in sample order with an `images` directory produced by SceneRead. The renderer approximates a light caption strip. It does not reproduce speaker identities, logos, artwork or transitions.
 
 Pass learned.json via `--series` when drafting a different episode. Reuse it as the parent when saving preferences. Scene associations gate short Korean suggestions and audition hints. The rules use lip and wrist geometry as cues, not proof of a person's inner state. Audio recommendations never add files automatically. Inspect existing source captions and all generated text before approval.
+
+
+### Optional local writer and sound review
+
+Run the existing draft command with `--no-writer --personal-writer /private/adapter --timeline-preview` to use a trusted MLX adapter with the installed base model. Keep inputs, output folders, original projects, templates and adapters private. No personal model is included. This is a CLI review path. It requires the installed MLX Python environment.
+
+* For each approved graphic in a training episode, use scene_memory.scene at its observed time, local_writer.prompt for the prompt and the verified graphic text as completion. Split by episode before fitting. Use MLX LoRA with masked prompts. Check validation and screen output separately. Store the selected adapter config and weights alongside targets.json (training text array), sound.json (editor_memory.learn on prepared project rows grouped by sequence) and optionally cuts.json (learn_cuts from independent aligned pairs, stem onsets, cuts, words and motion).
+* writer-output.json includes rejected generations. Free generations never enter the timeline. Only pattern-based alternatives ranked by adapter loss are eligible for draft placement after timing, visibility and overlap checks. Their wording is authored in code. Always check context before approving.
+* sound-evidence.json gives the category, offset and raw project value when supported. cut-review.json lists optional listening points from an aligned stem. Reference peaks are measured dBFS, never gain commands. The observed fraction is descriptive. Neither list triggers playback.
+* To build a per-show index use editor_memory.library with a mapping from sequence keys to (project path, extracted project data) and samples keyed by (sequence key, graphic ID). Check source_digest before using pointers. match_card checks text, time and ambiguity. A still cannot recover editable animation.
