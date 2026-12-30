@@ -1,0 +1,33 @@
+# Series review · 프로그램별 연출 검수
+
+This local macOS workflow adds review suggestions to an existing Director Studio rough-cut package. Keep the package together and work on copies. It needs a zero-start 1920 × 1080 picture at 30000/1001 fps, original 48 kHz PCM16 program audio, words.json, cuts.json and vision.json. Use new destinations for each plan and output. Keep motion files, transcripts and plans private.
+
+## Create a plan
+
+Run from the installed directory with the Swift toolchain available.
+
+```sh
+swiftc gestures.swift -o gestures
+./gestures "/path/Rough/picture.mp4" "/path/Rough/motion.json"
+.venv/bin/python -B show_pass.py "/path/Rough" "/path/Series.json" "/path/Plan.json"
+```
+
+The first draft sets a theme from distinct Korean topic cues. Ties and sparse evidence use a neutral style. Reuse the same Series.json for subsequent episodes in that programme. Use separate locks for unrelated shows. This is a selection from built-in styles. It does not reproduce a programme's proprietary design.
+
+The local gesture scan records normalized face and pose measurements. A hand cue or mouth shape does not establish emotion or intent. Check the script against the frame, original dialogue, cut boundaries and existing titles. Review the notes field for source evidence. There may be no suitable events. In that case supply reviewed lines using the schema in [EDIT_PASS.md](EDIT_PASS.md), or leave the footage alone.
+
+## Render a reviewed plan
+
+```sh
+.venv/bin/python -B show_pass.py "/path/Rough" "/path/Series.json" "/path/Review" --approved "/path/Plan.json"
+```
+
+The default protects existing mixes. For an isolated dialogue source only, add --dry-dialogue to both invocations. The decisions array lists suggested times and hold reasons. Only copy individually reviewed, eligible at values in seconds into approved_fx. Keep the decisions unchanged. Check the result against the original sound. Missing or uncertain words can cause errors. A timing hit is not a judgement of artistic quality.
+
+Use Watch.mp4 and DirectorMix.xml for the levelled audition. Check audit.json and level.json before sharing. Check each actual source separately for sound permissions and delivery requirements. Never use a HOLD result for delivery.
+
+## 한국어 안내
+
+가편 분석 폴더를 복사하고 위 순서로 동작 분석과 대본 제안을 실행합니다. 같은 프로그램에서는 같은 Series.json을 지정합니다. 처음 선택한 스타일이 맞지 않으면 검토 후 다른 잠금 파일을 사용합니다. 서로 다른 프로그램에는 다른 파일을 사용하세요.
+
+대본과 실제 화면을 확인한 뒤 script와 protect를 편집합니다. 얼굴 움직임은 표정 후보이며 출연자의 의도를 확정하지 않습니다. 기본값은 효과음 추가 중지입니다. 대사 분리본에서만 두 명령에 모두 --dry-dialogue를 지정하고, 청취를 마친 허용 후보의 시각만 approved_fx에 넣습니다. 자동 검수 통과 후에도 원음 청취와 편집 승인이 필요합니다.
