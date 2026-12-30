@@ -131,6 +131,19 @@ struct Studio: View {
         let out=child(dir,"Sound-"+UUID().uuidString.prefix(8))
         task(["soundstage.py",package,fx,file,out]){_ in status="승인 효과음 출력 · "+out}
     }
+    func guide(_ render: Bool){
+        guard let file=choose() else{return}
+        var args=["spotting.py",package,file]
+        if render {
+            guard let dir=choose(true) else{return}
+            args.append(child(dir,"Approved-"+UUID().uuidString.prefix(8)))
+        }
+        let dest=render ? args.last! : child(package,"guide.csv")
+        task(args){ _ in
+            status=render ? "승인한 효과음 출력 · "+dest : "guide.csv의 approved 열을 검토하세요. 1은 승인, 0은 제외입니다."
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:dest)])
+        }
+    }
     func train(){
         guard let approved=choose(),let dir=choose(true) else{return}
         let out=child(dir,"Profile-"+UUID().uuidString.prefix(8)+".json")
@@ -161,17 +174,8 @@ struct Studio: View {
             }
         }catch{status=error.localizedDescription}
     }
-    var body:some View {
-        VStack(alignment:.leading,spacing:14){
-            HStack {
-                Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  07 BETA").font(.title2.bold())
-                Spacer()
-                Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
-                Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
-            }
-            Divider()
-            HStack(alignment:.top,spacing:20){
+    var sideBar: some View {
+        ScrollView {
                 VStack(alignment:.leading,spacing:12){
                     Text("01   소스와 연출").font(.headline)
                     Picker("장르",selection:$genre){Text("예능").tag("variety");Text("다큐").tag("documentary");Text("인터뷰").tag("interview")}
@@ -198,11 +202,37 @@ struct Studio: View {
                     Button("디자인 구조 · PDF PSD MOGRT"){if let file=choose(),let dir=choose(true){let dest=child(dir,"Design-"+UUID().uuidString+".json");task(["producer.py",file,dest]){_ in status=dest}}}
                     Button("자료 대조 · 출처 JSON 선택"){if let file=choose(){task(["desk.py",package,file]){_ in status="자료 대조 완료 · checked.json 확인"}}}.disabled(package.isEmpty)
                     Button("승인 큐시트로 효과음 출력"){renderSound()}.disabled(package.isEmpty || fx.isEmpty)
-                    Text("03   검수 시간").font(.headline)
+                    soundTools
+                    Text("04   검수 시간").font(.headline)
                     HStack{Text(String(format:"%02d:%02d",seconds/60,seconds%60)).monospacedDigit();Button(recording ? "일시정지":"기록 시작"){recording.toggle()}.disabled(rows.isEmpty)}
                     Text("창 활성 시간만 기록 · 휴식 시 일시정지").font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                }.frame(width:238)
+                }.padding(.trailing,6)
+        }.frame(width:256)
+    }
+    @ViewBuilder var soundTools: some View {
+                    Text("03   가이드 효과음 · 분리 WAV").font(.headline)
+                    HStack{Button("큐 추출"){guide(false)};Button("승인분 출력"){guide(true)}}.disabled(package.isEmpty)
+                    Text("두 단계에 같은 파일을 사용하세요.").font(.caption)
+                    Button("기술 검수 보고서 저장"){
+                        guard let dir=choose(true) else{return}
+                        let dest=child(dir,"Review-"+UUID().uuidString+".json")
+                        task(["checkout.py",package,dest]){data in status=(String(data:data,encoding:.utf8) ?? "")+" · "+dest}
+                    }.disabled(package.isEmpty)
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:14){
+            HStack {
+                Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
+                Text("DIRECTOR  /  08 RC").font(.title2.bold())
+                Spacer()
+                Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
+                Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
+            }
+            Divider()
+            HStack(alignment:.top,spacing:20){
+                sideBar
+
                 VStack(alignment:.leading){
                     ReviewMovie(player:player).aspectRatio(16/9,contentMode:.fit).background(.black)
                     HStack{TextField("자막 검색",text:$query);Toggle("경고만",isOn:$flagOnly);Text("\(filtered.count) / \(rows.count)").monospacedDigit()}
@@ -243,8 +273,8 @@ struct Studio: View {
         umask(0o077)
         let app=NSApplication.shared
         app.setActivationPolicy(.regular)
-        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:1010),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Director Studio 7"
+        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:1110),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.title="Director Studio 8"
         window.contentView=NSHostingView(rootView:Studio())
         let x=ProcessInfo.processInfo.environment["DIRECTOR_DISPLAY_X"].flatMap{Double($0)}
         if let screen=NSScreen.screens.first(where:{s in x.map{abs(s.frame.minX-$0)<1} ?? s.frame.contains(NSEvent.mouseLocation)}) {

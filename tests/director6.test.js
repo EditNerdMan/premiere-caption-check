@@ -36,3 +36,9 @@ test('Director 7 processes all 15 captions in explicit full mode',async()=>{
  assert.match(await ctx.placeGraphic('file','all'),/^15 graphics verified/);
  assert.equal(items.length,15);
 });
+test('Director 8 cue navigation uses actual sequence timebase',()=>{
+ const {ctx}=panel(false);
+ assert.deepEqual(Array.from(ctx.cueFrames([{at:1.001}],8475667200,60)),[30]);
+ assert.throws(()=>ctx.cueFrames([{at:2.002}],8475667200,60));
+ assert.throws(()=>ctx.cueFrames([{at:-1}],8475667200,60));
+});

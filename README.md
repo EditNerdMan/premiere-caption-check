@@ -1,5 +1,7 @@
 # EditNerdMan Caption Check for Adobe Premiere Pro
 
+[Director Studio 8 RC · Guide effects and approval workflow / 효과음 검수·선택 출력](director/DIRECTOR8.md)
+
 [Director Studio 7 Beta 1 · Install and evaluate / 평가판 설치 안내](director/DIRECTOR7.md)
 
 [Director Studio 6 RC1 · Evaluation / 방송 구성안·자료 대조·음량 검수](director/DIRECTOR6.md)

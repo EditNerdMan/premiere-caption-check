@@ -104,6 +104,7 @@ document.getElementById('assemble').onclick=async()=>{
     check(names.concat('ready.json').every(get),'Choose a completed Director folder');
     reviewSession=null;
     await assemble(await pp.Project.getActiveProject(),names.map(n=>get(n).nativePath),JSON.parse(await get('ready.json').read()),emit);
+    reviewSession.total=JSON.parse(await get('ready.json').read()).frames;
     reviewSession.dir=dir;reviewSession.srt=get('captions.srt')?.nativePath;
   }catch(e){await emit(String(e));}
   finally{running=false;}
@@ -252,3 +253,37 @@ document.getElementById('revise').onclick=async()=>{
  catch(e){log.textContent=String(e);}
  finally{running=false;}
 };
+
+function cueFrames(events,tb,total){
+ check(Array.isArray(events)&&Number.isSafeInteger(tb)&&tb>0,'Invalid effect sheet');
+ return events.map(e=>{
+  const n=Math.round(e.at*254016000000/tb);
+  check(Number.isFinite(e.at)&&e.at>=0&&n>=0&&n<total,'Effect outside sequence');
+  return n;
+ });
+}
+for(const [id,delta] of [['fxBack',-1],['fxNext',1]]){
+ document.getElementById(id).onclick=async()=>{
+  if(running)return;
+  running=true;
+  const log=document.getElementById('log');
+  try{
+   const r=await currentSession();
+   const files=await r.dir.getEntries();
+   const find=name=>files.find(f=>f.isFile&&f.name===name);
+   const guide=find('guide.json'),file=guide||find('auditions.json');
+   check(file,'No effects');
+   const data=JSON.parse(await file.read());
+   const frames=cueFrames(guide?data.events:data,r.tb,r.total);
+   check(frames.length,'No effects');
+   const prev=r.fxSource===file.name?r.fxIndex:undefined;
+   const i=prev===undefined?(delta>0?0:frames.length-1):(prev+delta+frames.length)%frames.length;
+   check(await currentSession()===r,'Session changed');
+   await r.s.setPlayerPosition(pp.TickTime.createWithTicks(String(frames[i]*r.tb)));
+   check(Math.round(Number((await r.s.getPlayerPosition()).ticks)/r.tb)===frames[i],'Position mismatch');
+   r.fxIndex=i;r.fxSource=file.name;
+   log.textContent=(guide?'Guide':'Suggestion')+' '+(i+1)+' / '+frames.length+' · '+frames[i]+'f';
+  }catch(e){log.textContent=String(e);}
+  finally{running=false;}
+ };
+}

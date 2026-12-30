@@ -1152,6 +1152,10 @@ def finish(out, rows, p, rate, total, opts):
         )
         producer.curate(opts.fx, alternative)
         dump(out / "experimental-timing.json", alternative)
+    if (out / "words.json").exists():
+        import spotting
+
+        dump(out / "speech-offsets.json", spotting.snap(fx, read(out / "words.json")))
     dump(out / "auditions.json", fx)
     dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)
@@ -1201,7 +1205,7 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 7,
+            "director": 8,
             "graphics": [
                 {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
             ],
