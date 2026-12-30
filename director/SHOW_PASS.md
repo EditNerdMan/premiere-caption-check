@@ -161,3 +161,19 @@ To condition private training, add an optional intent label to each reviewed rec
 For transcript-aware styling use `cue_selection.choose(rows, words, cuts, profiles, rate, folder)`. Rows use frame numbers and transcript/cut times use seconds. Only profiles explicitly opting in via prefer_brief can substitute a high confidence, directly spoken Korean descriptor. Supply separate lead and emphasis source runs in the brief profile and a fallback reaction run. Inspect cues.json for timing, text, source and hold status. The tool prepares local assets only. Check visible text and title-safe placement after importing.
 
 For approved short reactions, call `graphic_copy.route(rows, mapping, new_folder)` with frame-based audit rows and a mapping of exact new text to a local path and original run. Unmapped lines are skipped. Inspect placements.json and pass only prepared files to a compatible Premiere import workflow, using the sequence frame rate. Verify the native graphics on the timeline separately from MP4 subtitle tracks.
+
+### Local restoration and review
+
+Run `python ae_source.py manifest.json NEW_DIRECTORY` on trusted local MOGRTs
+using the graphic manifest (a JSON array of objects with a path field).
+This copies nested AE projects and bundled footage with byte readback and
+writes inventory.json. Keep the entire folder private. Native Premiere
+templates are skipped. Inspect fonts, plug-ins, footage links, expressions,
+layer visibility and animated frames in the matching Adobe host before delivery.
+
+Scene-bank candidates now pass through the comedy hold check after ranking.
+Review bank-restraint.json and learned-sound.json. Effects near speech at
+their shifted times, outside the program, inside protected intervals or
+closer than five seconds to another eligible suggestion stay on hold.
+Use cue_selection.compare_passes on two audit row lists to inspect alternative
+wording. This directional check flags missing and differing primary cues.

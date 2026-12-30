@@ -6,13 +6,14 @@ SERIOUS = re.compile(
     r"장례|추모|부상|사망|피해자|사고 현장|상실|진단|응급|위험해|폭력|눈물이 나"
 )
 COACH = re.compile(r"조언|피드백|교수님|수정해|고쳐야|문제점|반복되|복붙|해야 되|틀렸")
-AUTO = {"writer-ranked", "questions", "reversal", "callback", "contrast"}
+AUTO = {"context-rank", "writer-ranked", "questions", "reversal", "callback", "contrast"}
 
 
 def evaluate(notes, words):
     keep = []
     held = []
     quiet = []
+    recent = {}
     last = None
     for n in sorted(notes, key=lambda x: x["cue"][0]):
         t, end, _, _text = n["cue"][:4]
@@ -31,12 +32,16 @@ def evaluate(notes, words):
         if not n.get("reviewOnly") or n.get("signal") not in AUTO:
             keep.append(n)
             continue
+        phrase = re.sub(r"[^가-힣0-9a-z]", "", _text.lower())
+        if phrase and t - recent.get(phrase, -100) < 45:
+            reasons.append("repeated punchline")
         if last is not None and t - last < 5:
             reasons.append("reaction spacing")
         if reasons:
             held.append({"note": n, "reasons": reasons})
         else:
             keep.append(n)
+            recent[phrase] = end
             last = end
     return keep, held, quiet
 
@@ -54,3 +59,25 @@ def intent(row):
     if re.search("잠깐|잠시만", line):
         return "잠시 멈춤"
     return "상황 해설"
+
+
+def audition(rows, words, quiet, duration, spacing=5.0):
+    """Check shifted effect times independently of the caption anchor."""
+    last = None
+    for row in sorted(rows, key=lambda r: r["at"]):
+        at = row["at"]
+        reasons = row["hold"]
+        if not 0 <= at < duration:
+            reasons.append("outside program")
+        if any(a - 0.12 <= at <= b + 0.18 and text.strip()
+               for a, b, text, _ in words):
+            reasons.append("voice at effect")
+        if any(q["start"] - 0.4 <= at <= q["end"] + 0.4 for q in quiet):
+            reasons.append("protected beat")
+        if last is not None and at - last < spacing:
+            reasons.append("effect spacing")
+        if reasons:
+            row["listen"] = False
+            row["play"] = False
+        elif row["listen"]:
+            last = at

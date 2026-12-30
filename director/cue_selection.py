@@ -100,3 +100,18 @@ def choose(rows, words, cuts, profiles, rate, folder):
         json.dumps(result, ensure_ascii=False, indent=2)
     )
     return result
+
+
+def compare_passes(primary, alternate):
+    """Flag alternate readings of the same shot without selecting by reference."""
+    conflicts = []
+    for row in primary:
+        choices = []
+        for alt in alternate:
+            overlap = min(row["end"], alt["end"]) - max(row["start"], alt["start"])
+            longest = max(row["end"] - row["start"], alt["end"] - alt["start"])
+            if longest > 0 and overlap * 2 >= longest:
+                choices.append(alt["text"])
+        if set(choices) != {row["text"]}:
+            conflicts.append(dict(row, alternatives=sorted(set(choices)), reviewOnly=True))
+    return conflicts

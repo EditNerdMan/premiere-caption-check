@@ -388,8 +388,11 @@ def apply(bundle, plan, words, motion, cuts, duration, vision, out):
             notes.remove(n)
             plan.setdefault("bank_holds", []).append(dict(n, reason="no size evidence"))
     extra = draft_rows(bundle["style"], words, motion, cuts, duration, vision, notes)
-    notes.extend(extra)
-    notes.sort(key=lambda n: n["cue"][0])
+    import restraint
+
+    notes[:], held, quiet = restraint.evaluate(notes + extra, words)
+    extra = [n for n in extra if n in notes]
+    s.dump(out / "bank-restraint.json", {"held": held, "quiet": quiet})
     sounds = []
     for n in notes:
         at, _, _, text, _ = n["cue"]
@@ -407,6 +410,7 @@ def apply(bundle, plan, words, motion, cuts, duration, vision, out):
             d["hold"].append("context")
             d["listen"] = False
         sounds.append(d)
+    restraint.audition(sounds, words, quiet, duration)
     rows = dialogue_sheet(words, duration)
     s.dump(out / "dialogue-review.json", rows)
     (out / "dialogue-review.srt").write_text(srt(rows))
