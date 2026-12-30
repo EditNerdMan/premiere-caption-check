@@ -52,7 +52,7 @@ def audit(folder):
         if read("guide.json").get("timeline") != signature(folder / "ready.json"):
             warnings.append("stale-guide")
     return {
-        "build": "9.0 RC",
+        "build": "10.0 RC",
         "status": "REVIEW" if not warnings else "HOLD",
         "frames": frames,
         "cues": m["cues"],

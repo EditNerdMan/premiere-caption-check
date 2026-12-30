@@ -60,7 +60,7 @@ def matches(proposed, hits, tolerance=0.25):
     return {"proposed": len(times), "reference": len(ref), "matched": n}
 
 
-def mix(voice, music, effects, out, ambience=None, room_db=-12):
+def mix(voice, music, effects, out, ambience=None, room_db=-12, cuts=()):
     """50 Hz sidechain follower with attack/release, common stereo peak guard."""
     with ExitStack() as stack:
 
@@ -102,6 +102,7 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
         gain = 0.32
         peak = 0.0
         limited = ducked = 0
+        near_cut = {round(t * 50) + j for t in cuts for j in range(-4, 10)}
         fx_gain = 1.0
         attenuated = 0
         for pos in range(0, total, 960):
@@ -111,6 +112,11 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
             active = np.mean(speech**2) > 10**-4
             ducked += int(active)
             target = 0.095 if active else 0.32
+            if m is not None:
+                power = float(np.sqrt(np.mean(bed**2)))
+                target = min(target, (0.014 if active else 0.055) / max(power, 1e-6))
+                if pos // 960 in near_cut:
+                    target *= 0.8
             end = gain + (target - gain) * (0.6 if gain > target else 0.045)
             effect = block(e, n)
             target_fx = 0.40 if active else 1.0
@@ -204,6 +210,9 @@ def prepare(folder, source, start, movieSeconds):
         folder / "effects.wav",
         folder / "monitor.wav",
         (folder / "ambience.wav") if (folder / "ambience.wav").is_file() else None,
+        cuts=studio.read(folder / "cuts.json")
+        if (folder / "cuts.json").exists()
+        else (),
     )
     result.update(meter(folder / "monitor.wav"))
     dump(folder / "mix.json", result)
@@ -307,6 +316,9 @@ def approved(folder, bank, cuefile, out):
             out / "approved.wav",
             out / "monitor.wav",
             (folder / "ambience.wav") if (folder / "ambience.wav").is_file() else None,
+            cuts=studio.read(folder / "cuts.json")
+            if (folder / "cuts.json").exists()
+            else (),
         )
         result.update(meter(out / "monitor.wav"))
         dump(out / "mix.json", result)

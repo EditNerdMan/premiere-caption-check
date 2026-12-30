@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Director 10 · 편집 실측</title>
+<style>body{max-width:740px;margin:7vh auto;background:#101b24;color:#f1f6fa;font:17px/1.6 system-ui;padding:18px}section{background:#1c2d3c;padding:24px;margin:16px 0;border-radius:15px}b{font:34px monospace;display:block;color:#79ecd6}button{background:#82ebd7;color:#142531;border:none;border-radius:8px;font-weight:700;font-size:16px;padding:12px;margin:5px;cursor:pointer}button:disabled{opacity:.35}small{color:#9fb7c8}</style>
+<small>EDITNERDMAN / DIRECTOR 10</small><h1>편집 시간 실측</h1>
+<p>같은 분량에 같은 납품 기준을 적용하세요. 소스를 여는 시점부터 자막·음향 검토와 수정, 최종 출력까지 시간을 잽니다. 휴식에만 일시정지를 사용하세요. 다음 회차에는 수행 순서를 바꾸세요.</p>
+<div id="clocks"></div><label><input id="equal" type="checkbox"> 두 결과물이 동일한 검수 기준을 통과했습니다.</label>
+<p id="result" aria-live="polite"></p><button id="save" disabled>결과 JSON 저장</button><p><small>외부 전송 없이 이 창에서만 기록합니다. 창을 닫기 전에 결과를 저장하세요.</small></p>
+<script>
+const by=id=>document.getElementById(id),elapsed=[0,0],buttons=[],labels=[],key=crypto.randomUUID();let running=-1,since=0;
+function times(){return elapsed.map((x,i)=>(x+(running===i?performance.now()-since:0))/1000)}
+function render(){let t=times();labels.forEach((l,i)=>{l.textContent=t[i].toFixed(1)+'초';buttons[i].disabled=running>=0&&running!==i;buttons[i].textContent=running===i?'일시정지 / 종료':elapsed[i]?'계속':'시작'});by('save').disabled=running>=0||!by('equal').checked||t.some(x=>x<=0);by('result').textContent=by('save').disabled?'측정과 검수를 모두 마치면 절감률을 표시합니다.':'작업 시간 절감률 '+((1-t[1]/t[0])*100).toFixed(2)+'%'}
+;['수동 편집','Director 보조 편집'].forEach((name,i)=>{let s=document.createElement('section');s.textContent=name;let b=document.createElement('button'),l=document.createElement('b');s.append(l,b);by('clocks').append(s);buttons.push(b);labels.push(l);b.onclick=()=>{by('equal').checked=false;if(running===i){elapsed[i]+=performance.now()-since;running=-1}else if(running<0){running=i;since=performance.now()}render()}})
+by('equal').onchange=render;by('save').onclick=()=>{let [baselineSeconds,assistedSeconds]=times(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify([{id:key,baselineSeconds,assistedSeconds,sameDeliverable:true}])],{type:'application/json'}));a.download='session-'+key+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};setInterval(render,100);render()
+</script></html>

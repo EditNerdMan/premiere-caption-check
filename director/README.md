@@ -1,4 +1,8 @@
-# EditNerdMan AI Broadcast Director · Reference Analyzer 0.1
+# EditNerdMan Director Studio
+
+[Director Studio 10 RC · Broadcast rough cuts / 방송 초벌 편집 검수판](DIRECTOR10.md)
+
+[Director Studio 9 RC · Dialogue alignment / 대사 싱크](DIRECTOR9.md)
 
 [Director Studio 8 RC · Guide effects and approval workflow / 효과음 검수·선택 출력](DIRECTOR8.md)
 

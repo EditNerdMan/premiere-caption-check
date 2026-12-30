@@ -230,7 +230,7 @@ def paint(row, p, design, color, W, H, factor=1):
     )
     while size >= 12:
         font = localfonts.font_for(p.get("font"), size, bold)
-        txt = wrap(row["text"], font, W * (0.32 if factor == 0.81 else 0.74))
+        txt = wrap(row["text"], font, W * (0.32 if factor in (0.81, 0.68) else 0.74))
         gap = int(size * 0.16)
         x, y, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).multiline_textbbox(
             (0, 0), txt, font=font, spacing=gap, align="center"
@@ -392,6 +392,26 @@ def place(row, plate, W, H, p, samples, fps, exclude):
                 )
             )
     cost, _, x, y = min(options)
+    if cost and w < 0.86 and h < 0.82:
+        # Look for narrow clear areas between tracked objects before shrinking.
+        xs = {0.07, 0.93 - w}
+        ys = {0.09, 0.91 - h}
+        for (l, t, a, b), pad, _ in zones:
+            xs.update([l - pad - w - 2 / W, l + a + pad + 2 / W])
+            ys.update([t - pad - h - 2 / H, t + b + pad + 2 / H])
+
+        def nearest(vals, lo, hi, to):
+            return sorted(
+                (v for v in vals if lo <= v <= hi), key=lambda v: (abs(v - to), v)
+            )[:24]
+
+        for yy in nearest(ys, 0.09, 0.91 - h, p["y"] - h / 2):
+            for xx in nearest(xs, 0.07, 0.93 - w, 0.5 - w / 2):
+                if not score(xx, yy):
+                    x, y, cost = xx, yy, 0
+                    break
+            if not cost:
+                break
     flags = []
     if cost > 0:
         flags.append("collision")
@@ -447,7 +467,8 @@ def sounds(rows, fps, source, p, folder, out, mute):
         }
     audition = out.parent / "roughcut-fx.json"
     if audition.exists():
-        planned = {c["frame"]: (c["at"], c["band"], -23) for c in read(audition)}
+        audition_rows = read(audition)
+        planned = {c["frame"]: (c["at"], c["band"], -23) for c in audition_rows}
     previous = []
     last = -100
     for row in rows:
@@ -471,6 +492,17 @@ def sounds(rows, fps, source, p, folder, out, mute):
         j = round(sec * SR)
         event = plan.get(row["start"], {})
         choice = intent.soundfile(folder, band, event.get("role"), previous)
+        if audition.exists() and folder:
+            selected = next(
+                (c.get("file") for c in audition_rows if c["frame"] == row["start"]),
+                None,
+            )
+            if (
+                selected
+                and Path(selected).name == selected
+                and (folder / selected).is_file()
+            ):
+                choice = folder / selected
         if choice:
             signal = pcm(choice, limit=0.55).copy()
             event["asset"] = choice.name
@@ -694,7 +726,7 @@ def render(out, rows, p, rate, W, H, total, opts):
         plate = paint(row, tuned, design, color, W, H)
         pos, flags = place(row, plate, W, H, p, samples, fps, opts.exclude)
         if "collision" in flags:
-            for factor in [0.9, 0.8, 0.81, 0.72]:
+            for factor in [0.9, 0.8, 0.81, 0.72, 0.68]:
                 small = paint(row, tuned, design, color, W, H, factor)
                 newpos, newflags = place(
                     row, small, W, H, p, samples, fps, opts.exclude
@@ -873,6 +905,7 @@ def main():
     )
     parser.add_argument("--roster", type=Path)
     parser.add_argument("--conform", action="store_true")
+    parser.add_argument("--review-styles", type=Path)
     parser.add_argument("--roughcut", action="store_true")
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
@@ -1042,6 +1075,8 @@ def main():
             correct(rows, book)
     if not rows:
         raise ValueError("No speech cues")
+    if opts.review_styles:
+        p["reviewStyles"] = read(opts.review_styles)
     if opts.rhythm:
         p["rhythm"] = read(opts.rhythm)
     finish(out, rows, p, rate, total, opts)
@@ -1170,6 +1205,18 @@ def finish(out, rows, p, rate, total, opts):
     producer.assign(
         rows, ideas, {} if opts.edit or opts.design else p.get("speakerStyles", {})
     )
+    if getattr(opts, "roughcut", False) and not opts.edit:
+        import supervisor
+
+        supervisor.context(
+            rows,
+            ideas,
+            read(out / "vision.json"),
+            read(out / "cuts.json") if (out / "cuts.json").exists() else [],
+            float(rate),
+            p,
+            locked=bool(opts.design or opts.approved),
+        )
     dump(out / "direction.json", ideas)
     fx = soundstage.candidates(rows, ideas, float(rate), opts.fx)
     if p.get("rhythm"):
@@ -1191,6 +1238,9 @@ def finish(out, rows, p, rate, total, opts):
     dump(out / "auditions.json", fx)
     dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)
+    import supervisor
+
+    supervisor.handoff(out, rows, ideas, float(rate))
     import writer
 
     writer.export(

@@ -85,6 +85,7 @@ struct Studio: View {
     @State var allowFX=false
     @State var conform=false
     @State var roughcut=true
+    @State var approvedStyles=""
     @State var busy=false
     @State var flagOnly=false
     @State var recording=false
@@ -159,6 +160,7 @@ struct Studio: View {
         var args=["studio.py",input,out,"--seconds",length,"--genre",genre]
         for (key,path) in [("--rhythm",timing),("--styles",styles),("--voice",voice),("--music",music),("--ambience",ambience),("--roster",roster),("--terms",book),("--pdf",pdf),("--fx",fx),("--profile",profile)] where !path.isEmpty {args += [key,path]}
         if conform && !voice.isEmpty {args.append("--conform")}
+        if !approvedStyles.isEmpty {args += ["--review-styles",approvedStyles]}
         if roughcut {args.append("--roughcut")}
         if !allowFX || voice.isEmpty || fx.isEmpty {args.append("--mute")}
         if secondPass {args.append("--relisten")}
@@ -196,6 +198,7 @@ struct Studio: View {
                     Toggle("초벌 연출 · 상황 자막과 효과음 후보",isOn:$roughcut)
                     Toggle("대사 싱크 자동 보정",isOn:$conform).disabled(voice.isEmpty)
                     if conform {Text("불확실 구간은 가편 소리 유지 · 추가 믹싱 제한").font(.caption)}
+                    picker("승인 스타일",$approvedStyles)
                     picker("배경음 WAV",$music)
                     picker("현장음 WAV",$ambience)
                     picker("화자 시간표",$roster)
@@ -214,8 +217,8 @@ struct Studio: View {
                     Divider()
                     Text("02   작가 · 음향감독").font(.headline)
                     HStack{Button("구성안"){NSWorkspace.shared.open(URL(fileURLWithPath:package).appendingPathComponent("desk.txt"))};Button("AI 원고"){writeScript()};Button("결과 폴더"){NSWorkspace.shared.open(URL(fileURLWithPath:package))}}.disabled(package.isEmpty)
-                    Button("상황 자막 · 효과음 검토 파일 보기"){
-                        let urls=["writer-cues.srt","roughcut-fx.json","conform.json","alignment.json"].map{URL(fileURLWithPath:child(package,$0))}.filter{files.fileExists(atPath:$0.path)}
+                    Button("네이티브 자막 · 연출 파일 보기"){
+                        let urls=["writer-cues.srt","roughcut-fx.json","conform.json","alignment.json","Native.xml","captions.srt","approval.json"].map{URL(fileURLWithPath:child(package,$0))}.filter{files.fileExists(atPath:$0.path)}
                         if urls.isEmpty {status="초벌 연출을 켜고 새 작업을 시작하세요."}
                         else {NSWorkspace.shared.activateFileViewerSelecting(urls)}
                     }.disabled(package.isEmpty)
@@ -244,7 +247,7 @@ struct Studio: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  09 RC").font(.title2.bold())
+                Text("DIRECTOR  /  10 RC").font(.title2.bold())
                 Spacer()
                 Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
                 Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
@@ -294,7 +297,7 @@ struct Studio: View {
         let app=NSApplication.shared
         app.setActivationPolicy(.regular)
         let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:1110),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Director Studio 9"
+        window.title="Director Studio 10"
         window.contentView=NSHostingView(rootView:Studio())
         let x=ProcessInfo.processInfo.environment["DIRECTOR_DISPLAY_X"].flatMap{Double($0)}
         if let screen=NSScreen.screens.first(where:{s in x.map{abs(s.frame.minX-$0)<1} ?? s.frame.contains(NSEvent.mouseLocation)}) {

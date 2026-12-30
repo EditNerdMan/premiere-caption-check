@@ -85,6 +85,9 @@ def export(out, rows, ideas, words, fps, profile, bank):
         )
     )
     cues = auditions(rows, ideas, words, fps, profile, bank)
+    import supervisor
+
+    supervisor.color_effects(cues, ideas, bank)
     studio.dump(out / "roughcut-fx.json", cues)
     return cues
 
