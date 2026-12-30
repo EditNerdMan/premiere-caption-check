@@ -292,6 +292,13 @@ def paint(style, row, W, H, factor):
 
     bg, warm, cool, _anchor = style["design"]
     color = warm if row["role"] in ("turn", "question", "figure") else cool
+    ref = style.get("treatment")
+    if ref:
+        import finishing_memory
+
+        return finishing_memory.paint_reference(
+            row["text"], ref, style.get("habits", {}), W, H, factor
+        )
     size = round(67 * factor)
     text = row["text"]
     while size > 20:
@@ -395,7 +402,14 @@ def render(src, out, plan):
     original = s.place
 
     def place(row, plate, W, H, p, *args):
-        return original(row, plate, W, H, dict(p, y=style["design"][3]), *args)
+        return original(
+            row,
+            plate,
+            W,
+            H,
+            dict(p, y=style.get("treatment", {}).get("center", style["design"][3])),
+            *args,
+        )
 
     with (
         patch.object(ep, "artwork", artwork),

@@ -224,6 +224,16 @@ def main():
                 plan["design"].get("paired", {}).get("spacing", 8),
             )
             plan["writer"] = "review"
+    import finishing_memory
+
+    habits = plan["design"].get("habits", {})
+    plan["notes"].extend(
+        finishing_memory.beats(words, s.read(src / "cuts.json"), duration, habits)
+    )
+    plan["notes"] = (
+        finishing_memory.contrasts(words, s.read(src / "cuts.json"), duration, habits)
+        + plan["notes"]
+    )
     plan["digest"] = fingerprint(src)
     plan["notes"], plan["held_personal"] = story_memory.personalize(
         plan["notes"],
@@ -236,9 +246,15 @@ def main():
     plan["notes"], plan["held_overlay"] = pair_cues.screen_guard(
         plan["notes"], s.read(src / "vision.json")
     )
+    if habits:
+        plan["notes"], plan["held_copy"] = finishing_memory.guard_copy(plan["notes"])
     import project_memory
 
     references = project_memory.advise(plan, duration)
+    if habits:
+        finishing_memory.filter_sound(
+            references, words, s.read(src / "cuts.json"), habits
+        )
     if references:
         s.dump(out / "archive-review.json", references)
     plan["script"] = [n["cue"] for n in plan["notes"]]
@@ -256,7 +272,11 @@ def main():
             key=lambda r: r["at"],
         ),
     )
-    if plan["script"]:
+    if "--timeline-preview" in options:
+        import timeline_preview
+
+        timeline_preview.export(src, out / "Draft", plan)
+    elif plan["script"]:
         sp.render(src, out / "Draft", plan)
     else:
         # Keep timed sound review available even with no caption suggestions.

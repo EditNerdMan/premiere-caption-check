@@ -378,6 +378,7 @@ def main():
     fit.add_argument("theme", choices=list(show_pass.THEMES))
     fit.add_argument("output", type=Path)
     fit.add_argument("observations", type=Path, nargs="+")
+    fit.add_argument("--rgb", nargs=2, type=Path, metavar=("CLEAN", "MASTER"))
     args = parser.parse_args()
     if args.action == "extract":
         digest = hashlib.sha256(args.project.read_bytes()).hexdigest()
@@ -388,15 +389,31 @@ def main():
             raise ValueError("Project changed during read")
         result.update(sequence=args.sequence, source_digest=digest)
     else:
-        model = train(
-            json.loads(p.read_text(encoding="utf8")) for p in args.observations
-        )
+        import finishing_memory as fm
+
+        observations = []
+        unique = set()
+        for p in args.observations:
+            episode = json.loads(p.read_text(encoding="utf8"))
+            rows, _ = prepare(episode)
+            fingerprint = tuple((r["at"], r["text"]) for r in rows)
+            if fingerprint not in unique:
+                observations.append(episode)
+                unique.add(fingerprint)
+        model = train(observations)
         result = {
             "name": args.theme,
             "design": show_pass.THEMES[args.theme],
             "votes": {},
             "archive": model,
+            "habits": fm.profile(observations),
         }
+        if args.rgb:
+            import numpy as np
+
+            result["treatment"] = fm.measure(
+                *(np.load(p, mmap_mode="r", allow_pickle=False) for p in args.rgb)
+            )
     with args.output.open("x", encoding="utf8") as f:
         json.dump(result, f, ensure_ascii=False, allow_nan=False)
 

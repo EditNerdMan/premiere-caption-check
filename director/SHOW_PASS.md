@@ -78,3 +78,11 @@ The local profile includes actual text examples and filenames. Keep it and the r
 The learner groups titles by punctuation, length, likely role and available font. It counts one-to-one sound starts within 450 ms, retains unpaired observations in the asset catalog and collapses repeated identical text timelines. Proximity alone cannot establish intent. Use independent episodes to check both timing and exact asset choice. Distinguish known-font tests from text-only tests.
 
 When there are draft captions, archive-review.json contains suggested typography, track and duration. Existing mixes suppress sound advice. On dry inputs, repeated associations can suggest a file and timing for audition only. Verify rights, timing, dialogue clearance and final levels before insertion. The selected theme stays locked. The operator does not automatically render an inferred font or insert an archived sound.
+
+## Reference treatment and long-form review
+
+The learn command also estimates phrase length, punctuation and commonly used fonts for short editorial graphics. For optional color sampling append `--rgb clean.npy master.npy` with synchronized RGB uint8 arrays shaped (frames, height, width, 3). Use a different episode for verification. The estimator requires at least six stable lower-third samples. It approximates bright lettering and a dark edge. Check the actual installed font and safe placement before delivery. Complex motion, multi-color callouts and layered speech graphics need manual review.
+
+For mixed HD sources add `--timeline-preview` to the draft command. This writes a local Premiere XML, transparent title cards, a copy of the conformed video, measured stereo PCM and an audit log. It skips the video preview encode. Existing mixes stay free of extra effects. On dry material the archive shortlist separately checks speech, cuts, sensitive context and support. Held suggestions do not count as approvals.
+
+For changed cuts use finishing_memory.match_scene on two 2 Hz grayscale proxies (46 by 80 pixels). It compares five frames and abstains on ambiguous or weak matches. Inspect the paired frames. A match only identifies a likely shot. Count wording, placement and sound matches separately.
