@@ -13,6 +13,13 @@ import soundstage
 import studio as s
 
 
+def passes_meter(values):
+    loudness, peak = values.get("integratedLUFS"), values.get("truePeakDBTP")
+    return (loudness is not None and peak is not None
+            and math.isfinite(loudness) and math.isfinite(peak)
+            and abs(loudness + 24) <= 0.5 and peak <= -2)
+
+
 def export(src, out, plan):
     if not plan["mixed"] or plan.get("approved_fx") or plan.get("protect"):
         raise ValueError(
@@ -100,10 +107,28 @@ def export(src, out, plan):
     mixed = out / "levelled.wav"
     s.ff("-i", original, "-af", f"volume={gain}dB", "-c:a", "pcm_s24le", mixed)
     after = soundstage.meter(mixed)
+    limited = False
+    # Only recover small peak-constrained shortfalls on a review copy.
+    if (after.get("integratedLUFS") is not None
+            and -26 <= after["integratedLUFS"] < -24.5 and gain < 9):
+        candidate = out / "limited.wav"
+        trial_gain = min(10, -24 - before["integratedLUFS"])
+        s.ff("-i", original, "-af",
+             f"volume={trial_gain}dB,aresample=192000,"
+             "alimiter=limit=0.75:attack=5:release=80:level=0:latency=1,aresample=48000",
+             "-c:a", "pcm_s24le", candidate)
+        trial = soundstage.meter(candidate)
+        with av.open(str(candidate)) as f, av.open(str(mixed)) as g:
+            x, y = f.streams.audio[0], g.streams.audio[0]
+            aligned = x.duration is not None and x.duration == y.duration and x.time_base == y.time_base
+        if aligned and passes_meter(trial):
+            mixed, gain, after, limited = candidate, trial_gain, trial, True
+    passed = passes_meter(after)
     s.dump(
         out / "audit.json",
         {
-            "status": "REVIEW",
+            "status": "REVIEW" if passed else "HOLD",
+            "limited": limited,
             "held": held,
             "rows": rows,
             "before": before,
@@ -111,7 +136,7 @@ def export(src, out, plan):
             "gain": gain,
         },
     )
-    if abs(after["integratedLUFS"] + 24) > 0.5 or after["truePeakDBTP"] > -2:
+    if not passed:
         raise ValueError("Hold for loudness correction")
     s.xmlfile(out, rows, rate, 1920, 1080, total)
     xml = out / "Director.xml"

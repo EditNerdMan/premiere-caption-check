@@ -55,3 +55,13 @@ class TestAlignment(unittest.TestCase):
         a = np.random.default_rng(8).integers(0, 256, (8, 12, 24))
         self.assertEqual(shot_alignment.anchors(a, np.concatenate((a, a))), [])
         self.assertEqual(shot_alignment.anchors(a, []), [])
+
+
+class TestPreviewMeter(unittest.TestCase):
+    def test_meter(self):
+        from timeline_preview import passes_meter
+        self.assertTrue(passes_meter(dict(integratedLUFS=-24, truePeakDBTP=-2.5)))
+        self.assertFalse(passes_meter(dict(integratedLUFS=-25, truePeakDBTP=-2.2)))
+        self.assertFalse(passes_meter(dict(integratedLUFS=-24, truePeakDBTP=-1.99)))
+        self.assertFalse(passes_meter(dict(integratedLUFS=-24, truePeakDBTP=float("-inf"))))
+        self.assertFalse(passes_meter({}))
