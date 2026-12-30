@@ -1,8 +1,9 @@
 """Local editorial decisions with reasons and a per-series design lock."""
 
-import re
 import json
+import re
 from pathlib import Path
+
 import numpy as np
 
 
@@ -41,6 +42,17 @@ def audition(words, cuts, energy, seconds, protected=(), mixed=False):
             or np.percentile(window, 90) - np.median(x[i - 12 : i]) > 3.3
         ):
             reasons.append("foreground")
+        reason = c.get("reason")
+        if reason == "speech":
+            reasons.append("plain-ending")
+        if reason == "cut" and not re.search(
+            r"[?!]|반전|그런데|설마|진짜|갑자기|드디어", text
+        ):
+            reasons.append("unmarked-cut")
+        if reason == "question":
+            gap = min((w[0] - t for w in words if w[0] > t), default=float("inf"))
+            if gap > 2.5 or (len(window) and np.mean(window) < -10):
+                reasons.append("preserve-pause")
         if t < 0.5 or seconds - t < 0.9:
             reasons.append("edge")
         if any(r["play"] and t - r["at"] < 6.0 for r in result):
@@ -78,14 +90,14 @@ def theme(series, words):
     if not series.exists():
         series.parent.mkdir(exist_ok=True, parents=True)
         with series.open("x", encoding="utf8") as f:
-            json.dump(dict(name=name, design=THEMES[name], votes=votes), f)
+            json.dump({"name": name, "design": THEMES[name], "votes": votes}, f)
     saved = json.loads(series.read_text())
     if saved["name"] not in THEMES or list(THEMES[saved["name"]]) != saved["design"]:
         raise ValueError("Check design lock")
     return saved
 
 
-def reactions(words, motion, cuts, duration):
+def reactions(words, motion, cuts, duration, contextual=True):
     proposals = []
     previous = -10
     for j, r in enumerate(motion):
@@ -154,6 +166,101 @@ def reactions(words, motion, cuts, duration):
                 caption = "반론 사이로 새는 웃음"
         else:
             continue
+        if contextual:
+            line = " ".join(
+                w[2].strip() for w in around if w[3] >= 0.65 and w[0] <= t + 0.45
+            )
+            if re.search(r"안녕하|반갑습|소개합니다|처음 뵙", evidence):
+                continue
+            if not line:
+                continue
+            if tag == "hands":
+                if re.search("하나|둘|세 개|몇 개|첫째", line):
+                    caption = "손으로 짚어 보는 순서"
+                elif re.search("여기|저기|이쪽|저쪽|이렇게|요렇게", line):
+                    caption = (
+                        "말보다 빠른 시범" if "렇게" in line else "손끝이 가리킨 곳은?"
+                    )
+                elif re.search("아니|안 돼|잠깐|잠시", line):
+                    caption = "잠깐, 손까지 나왔다"
+                elif re.search("크기|얼마나|만큼|크게|길이", line):
+                    caption = "손으로 가늠해 본 크기"
+                elif "?" in line:
+                    caption = "손짓까지 더한 질문"
+                elif (
+                    not two
+                    and caption == "말에 힘을 싣는 손짓"
+                    and not re.search("설명|발표|소개", line)
+                ):
+                    continue
+            elif tag == "smile-candidate":
+                if re.search("좋아|좋네|맛있|멋지|예쁘|최고", line):
+                    caption = "말끝에 번지는 미소"
+                elif re.search("처음|어색|부끄|민망", line):
+                    caption = "살짝 웃어 보이고"
+                elif "?" in line:
+                    caption = "질문 끝에 슬쩍 미소"
+                elif caption == "반론 사이로 새는 웃음":
+                    caption = (
+                        "말은 ‘아니’ 표정은 미소"
+                        if "아니" in line
+                        else "말 사이로 새는 미소"
+                    )
+                else:
+                    caption = "슬며시 올라가는 입꼬리"
+            # Prefer the spoken question over an inference about the speaker.
+            if tag == "hands":
+                phrase = []
+                for a, b, token, p in around:
+                    if a < t - 1.5 or p < 0.78:
+                        phrase = []
+                        continue
+                    if a > t + 1.55:
+                        break
+                    phrase.append(token.strip())
+                    if token.endswith("?") and a >= t - 0.15:
+                        break
+                    if token.endswith((".", "!", "?")):
+                        phrase = []
+                question = " ".join(phrase)
+                if question.endswith("?"):
+                    question = re.sub(
+                        r"^.*?\b(제일|가장|얼마나|어떻게|어떤|왜) ", r"\1 ", question
+                    )
+                    question = re.sub(
+                        r"^(있는데 |그런데 |그래서 |이미 )+", "", question
+                    )
+                    question = re.sub(
+                        r"([가-힣]+)[이가] (뭐예요|뭔가요)\?$",
+                        lambda m: (
+                            m[1] + ("은?" if (ord(m[1][-1]) - 44032) % 28 else "는?")
+                        ),
+                        question,
+                    )
+                    question = re.sub(r" 수 있는 거예요\?$", " 수 있다?", question)
+                    if 6 <= len(question) <= 19 and len(question.split()) >= 2:
+                        caption = question
+                elif caption in ("손끝이 가리킨 곳은?", "말보다 빠른 시범"):
+                    continue
+            # Spoken context can contradict a facial or hand signal.
+            if re.search("망했|큰일|어떡|곤란|당황|실수", evidence):
+                if tag != "smile-candidate":
+                    continue
+                caption = "웃고는 있지만… 어쩌지?"
+            elif tag == "hands" and re.search("축하|박수|환영", evidence):
+                caption = "축하의 손짓" if "축하" in evidence else "손을 들어 화답"
+            elif tag == "hands" and re.search(
+                r"어디 (가시|가세|가는)|잠깐만요|시간 되세", evidence
+            ):
+                caption = "일단 불러 세우기"
+            elif tag == "hands" and re.search("몇 명|둘이|두 분|세 분", evidence):
+                caption = "함께 온 일행일까?"
+            elif (
+                tag == "smile-candidate"
+                and len(set(line.split())) < len(line.split())
+                and len(set(line.split())) <= 2
+            ):
+                continue
         if any(p["cue"][3] == caption for p in proposals):
             continue
         start = t - 0.2
@@ -161,18 +268,18 @@ def reactions(words, motion, cuts, duration):
         if end - start < max(1.15, len(caption) / 11):
             continue
         proposals.append(
-            dict(
-                cue=[
+            {
+                "cue": [
                     round(start, 3),
                     round(end, 3),
                     "turn" if tag == "hands" else "reply",
                     caption,
                     "",
                 ],
-                source=evidence,
-                signal=tag,
-                reviewOnly=True,
-            )
+                "source": evidence,
+                "signal": tag,
+                "reviewOnly": True,
+            }
         )
         previous = t
     return proposals
@@ -180,9 +287,10 @@ def reactions(words, motion, cuts, duration):
 
 def paint(style, row, W, H, factor):
     from PIL import Image, ImageDraw
+
     import localfonts
 
-    bg, warm, cool, anchor = style["design"]
+    bg, warm, cool, _anchor = style["design"]
     color = warm if row["role"] in ("turn", "question", "figure") else cool
     size = round(67 * factor)
     text = row["text"]
@@ -213,7 +321,10 @@ def paint(style, row, W, H, factor):
 
 
 def decide(src, lock, motion, mixed=True, protected=()):
-    import studio as s, align, av
+    import av
+
+    import align
+    import studio as s
 
     words = s.read(src / "words.json")
     cuts = s.read(src / "cuts.json")
@@ -231,27 +342,31 @@ def decide(src, lock, motion, mixed=True, protected=()):
     hold = audition(
         words, cuts, align.energy(src / "program.wav"), audio_seconds, protected, mixed
     )
-    return dict(
-        design=theme_data,
-        notes=notes,
-        script=[q["cue"] for q in notes],
-        decisions=hold,
-        silence=list(protected),
-        protect=[],
-        mixed=mixed,
-        approved_fx=[],
-    )
+    return {
+        "design": theme_data,
+        "notes": notes,
+        "script": [q["cue"] for q in notes],
+        "decisions": hold,
+        "silence": list(protected),
+        "protect": [],
+        "mixed": mixed,
+        "approved_fx": [],
+    }
 
 
 def render(src, out, plan):
-    import edit_pass as ep, studio as s
     from unittest.mock import patch
+
+    import edit_pass as ep
+    import studio as s
 
     style = plan["design"]
     if list(THEMES[style["name"]]) != style["design"]:
         raise ValueError("Style lock mismatch")
     if not plan["mixed"]:
-        import align, wave
+        import wave
+
+        import align
 
         with wave.open(str(src / "program.wav"), "rb") as handle:
             duration = handle.getnframes() / handle.getframerate()
@@ -292,7 +407,10 @@ def render(src, out, plan):
 
 
 def main():
-    import argparse, os, studio as s
+    import argparse
+    import os
+
+    import studio as s
 
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)

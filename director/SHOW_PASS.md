@@ -31,3 +31,13 @@ Use Watch.mp4 and DirectorMix.xml for the levelled audition. Check audit.json an
 가편 분석 폴더를 복사하고 위 순서로 동작 분석과 대본 제안을 실행합니다. 같은 프로그램에서는 같은 Series.json을 지정합니다. 처음 선택한 스타일이 맞지 않으면 검토 후 다른 잠금 파일을 사용합니다. 서로 다른 프로그램에는 다른 파일을 사용하세요.
 
 대본과 실제 화면을 확인한 뒤 script와 protect를 편집합니다. 얼굴 움직임은 표정 후보이며 출연자의 의도를 확정하지 않습니다. 기본값은 효과음 추가 중지입니다. 대사 분리본에서만 두 명령에 모두 --dry-dialogue를 지정하고, 청취를 마친 허용 후보의 시각만 approved_fx에 넣습니다. 자동 검수 통과 후에도 원음 청취와 편집 승인이 필요합니다.
+
+## Desktop operator review
+
+Open an analyzed 1080p, 30000/1001 zero-start package, then press **원클릭 연출** (Command-J). Without a loaded package, select its folder. Keep picture.mp4, program.wav (48 kHz stereo), words.json and vision.json together. Cut and gesture analysis runs if missing. Use a fresh folder for each source. Never reuse analysis from different footage.
+
+The default protects mixed audio. In **연출**, enable the isolated dialogue option only for a verified dry track. Suggestions never insert sound here. Review sound.json for holds or audition suggestions. Use the existing approved sound workflow for placement. Choose a previous series-design.json for a recurring show. Automatic selection creates a new lock per run.
+
+Review folders are local and may contain sensitive speech, media, paths and analysis. Keep them private and next to the source. Draft/Watch.mp4 and Draft/DirectorMix.xml contain unapproved suggestions. With no captions, the monitor plays the source and no XML is produced. Use **검토 이어가기** to restore votes. Click 채택 after editing text. Decisions save immediately. Rendering reads saved votes and rechecks source fingerprints. Only accepted and edited captions enter a new Approved folder. Check the audio, layout and source media before handoff.
+
+Adoption counts accepted plus edited over accepted, edited and rejected. Pending rows are excluded. No reviews means no rate. Timing matches with isolated effect onsets are a proxy for placement, never an editorial vote. Candidate-level accuracy omits events outside the proposal set. Compare insertion recall and false positives alongside accuracy.

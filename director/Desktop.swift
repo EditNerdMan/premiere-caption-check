@@ -62,7 +62,120 @@ func choose(_ folder:Bool=false) -> String? {
 func child(_ dir:String,_ name:String)->String {
     URL(fileURLWithPath:dir).appendingPathComponent(name).path
 }
+struct Vote: Codable,Identifiable {
+    let id:Int
+    let at:Double
+    let original:String
+    var text:String
+    let source:String
+    var state:String
+}
+struct SoundNote: Codable {let at:Double;let why:String}
+struct VotePanel:View {
+    let path:String
+    @Binding var open:Bool
+    @State var rows:[Vote]=[]
+    @State var drafts:[String]=[]
+    @State var sound:[SoundNote]=[]
+    @State var movie=AVPlayer()
+    @State var message=""
+    @State var busy=false
+    @State var filter=false
+    func url(_ name:String)->URL{ URL(fileURLWithPath:path).appendingPathComponent(name) }
+    func seek(_ t:Double){
+        movie.seek(to:CMTime(seconds:max(t-0.5,0),preferredTimescale:600))
+        movie.play()
+    }
+    func vote(_ id:Int,_ state:String){
+        var copy=rows
+        let value=drafts[id].trimmingCharacters(in:.whitespacesAndNewlines)
+        if state=="accept" && (value.isEmpty || value.count>45){message="1~45자로 입력하세요";return}
+        copy[id].text=state=="accept" ? value:copy[id].original
+        copy[id].state=state=="accept" && value != copy[id].original ? "edit":state
+        do{
+            try JSONEncoder().encode(copy).write(to:url("votes.json"),options:.atomic)
+            rows=copy;drafts[id]=copy[id].text;message="저장됨 · 미리보기는 제안 원본입니다"
+        }catch{message=error.localizedDescription}
+    }
+    func render(){
+        let dest=url("Approved-"+UUID().uuidString).path
+        busy=true;movie.pause();message="선택한 자막으로 출력 중"
+        DispatchQueue.global().async {
+            let result=Result{try runPython(["operator_review.py","approved",path,dest])}
+            DispatchQueue.main.async {
+                busy=false
+                switch result {
+                case .success:message="승인본 출력 완료";NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:dest+"/DirectorMix.xml")])
+                case .failure(let error):message=error.localizedDescription
+                }
+            }
+        }
+    }
+    var body:some View {
+        let reviewed=rows.filter{$0.state != "pending"}.count
+        let accepted=rows.filter{$0.state=="accept" || $0.state=="edit"}.count
+        return VStack(alignment:.leading,spacing:10){
+            HStack{
+                Text("연출 검토").font(.title2.bold())
+                Text("채택 \(accepted) / 검토 \(reviewed) · 미검토 \(rows.count-reviewed)")
+                if reviewed>0 {Text(String(format:"%.1f%%",Double(accepted)*100/Double(reviewed)))}
+                Spacer()
+                Button("폴더"){NSWorkspace.shared.open(url(""))}
+                Button("닫기"){movie.pause();open=false}
+            }
+            ReviewMovie(player:movie).frame(height:320)
+            Picker("",selection:$filter){Text("상황 자막 \(rows.count)").tag(false);Text("효과음 \(sound.count) · 미삽입").tag(true)}.pickerStyle(.segmented)
+            if filter {
+                List(sound.indices,id:\.self){i in
+                    HStack{Button(String(format:"%.2f s",sound[i].at)){seek(sound[i].at)};Text(sound[i].why)}
+                }
+            } else {
+                if rows.isEmpty {Text("제안할 상황 자막이 없습니다. 효과음 탭에서 판단을 확인하세요.")}
+                ScrollView{
+                    LazyVStack(alignment:.leading){
+                        ForEach(rows.indices,id:\.self){i in
+                            HStack{
+                                Button(String(format:"%.2f s",rows[i].at)){seek(rows[i].at)}
+                                TextField("자막",text:$drafts[i])
+                                Text(["pending":"미검토","accept":"채택","edit":"수정 채택","reject":"기각"][rows[i].state] ?? "")
+                                Button("채택"){vote(i,"accept")}
+                                Button("기각"){vote(i,"reject")}
+                                Button("초기화"){vote(i,"pending")}
+                            }
+                            Text(rows[i].source).foregroundStyle(.secondary)
+                            Divider()
+                        }
+                    }
+                }.frame(minHeight:120)
+            }
+            HStack{
+                Text(message).lineLimit(2)
+                Spacer()
+                Button("저장된 채택분 출력"){render()}.disabled(accepted==0 || drafts != rows.map{$0.text})
+            }
+        }.padding(20).frame(width:800,height:710).disabled(busy).interactiveDismissDisabled()
+        .onAppear{
+            do {
+                rows=try JSONDecoder().decode([Vote].self,from:Data(contentsOf:url("votes.json")))
+                drafts=rows.map{$0.text}
+                sound=try JSONDecoder().decode([SoundNote].self,from:Data(contentsOf:url("sound.json")))
+                movie=AVPlayer(url:url("Draft/Watch.mp4"))
+                message="문구를 바꾸면 채택을 눌러 저장하세요"
+            } catch {message=error.localizedDescription;rows=[]}
+        }
+    }
+}
 struct Studio: View {
+    @State var reviewPath=""
+    @State var reviewing=false
+    @State var dryTrack=false
+    @State var seriesLock=""
+    func launchReview(_ src:String) {
+        let dest=URL(fileURLWithPath:src).deletingLastPathComponent().appendingPathComponent("Review-"+UUID().uuidString).path
+        let args=["operator_review.py","draft",src,dest]+(dryTrack ? ["--dry-dialogue"]:[])+(seriesLock.isEmpty ? []:["--series",seriesLock])
+        task(args){_ in reviewPath=dest;status="연출 검토 준비 완료";reviewing=true}
+    }
+
     @State var input=""
     @State var voice=""
     @State var ambience=""
@@ -259,6 +372,14 @@ struct Studio: View {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
                 Text("Director Studio").font(.title2.bold())
                 Spacer()
+                Menu("연출"){
+                    Toggle("분리된 대사 트랙 확인",isOn:$dryTrack)
+                    Button("프로그램 디자인 고정 파일 선택"){if let file=choose(){seriesLock=file}}
+                    Button("디자인 자동 선택"){seriesLock=""}
+                    Button("검토 이어가기"){if let dir=choose(true){player.pause();reviewPath=dir;reviewing=true}}
+                    Button("다른 분석 폴더로 실행"){if let dir=choose(true){launchReview(dir)}}
+                }
+                Button("원클릭 연출"){if !package.isEmpty{launchReview(package)}else if let dir=choose(true){launchReview(dir)}}.keyboardShortcut("j",modifiers:[.command])
                 Button("시작 안내"){NSWorkspace.shared.open(root.appendingPathComponent("START.html"))}
                 Button("시간 측정"){NSWorkspace.shared.open(root.appendingPathComponent("sessions.html"))}
                 Button("결과 불러오기"){if let dir=choose(true){load(dir)}}
@@ -300,7 +421,12 @@ struct Studio: View {
             HStack{if busy {ProgressView().controlSize(.small)};Text(status).font(.callout).lineLimit(3).textSelection(.enabled)}
         }.padding(22).frame(minWidth:860,minHeight:850).disabled(busy).tint(.mint).preferredColorScheme(.dark)
         .onReceive(Timer.publish(every:1,on:.main,in:.common).autoconnect()){_ in if recording && NSApp.isActive {seconds+=1}}
-        .onAppear{if let path=ProcessInfo.processInfo.environment["DIRECTOR_PACKAGE"] {load(path)}}
+        .sheet(isPresented:$reviewing){VotePanel(path:reviewPath,open:$reviewing).id(reviewPath)}
+        .onAppear{
+            let env=ProcessInfo.processInfo.environment
+            if let path=env["DIRECTOR_REVIEW_SOURCE"] {dryTrack=env["DIRECTOR_DRY_TRACK"]=="1";launchReview(path)}
+            else if let path=env["DIRECTOR_PACKAGE"] {load(path)}
+        }
     }
 }
 @main struct Desktop {
