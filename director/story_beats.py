@@ -38,6 +38,18 @@ def recall(words, t, line, risk):
 def turns(row):
     line = row["line"]
     setup = row.get("setup", "")
+    if (
+        row.get("signal") in ("smile", "both")
+        and re.search("아이디어.{0,3}없|생각이 안", line)
+        and re.search("떠오르지 않|모르겠|고민", setup)
+    ):
+        return ["머쓱", "뜨끔"]
+    if (
+        re.search("팀명|이름|제목", line)
+        and re.search("정해|정할|지어|지을", setup)
+        and re.search("생각나는|뭐가 좋|어떤 게", line)
+    ):
+        return ["고심", "궁리"]
     if re.search(r"후배.{0,9}(지면 안|질 수 없|이겨야)", line):
         return ["선배 체면도 출전 중", "후배 얘기에 승부욕 등판"]
     if re.search(r"선배.{0,9}(지면 안|질 수 없|이겨야)", line):

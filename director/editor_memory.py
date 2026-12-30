@@ -121,6 +121,10 @@ def review(
         import story_beats
 
         q["callback"] = story_beats.recall(words, t, q["line"], sm.fm.RISK)
+        if (adapter / "intent-enabled.json").is_file():
+            import restraint
+
+            q["intent"] = restraint.intent(q)
         if sm.fm.RISK.search(q["setup"]):
             q["setup"] = ""
         if (
@@ -209,6 +213,14 @@ def review(
         if not extra:
             r["hold"] = "screen conflict"
         notes.extend(extra)
+    import restraint
+
+    notes[:], held, quiet = restraint.evaluate(notes, words)
+    s.dump(out / "restraint.json", {"held": held, "quiet": quiet})
+    for item in held:
+        for r in rows:
+            if r["candidate"] == item["note"]["cue"][3] and not r["hold"]:
+                r["hold"] = "; ".join(item["reasons"])
     notes.sort(key=lambda n: n["cue"][0])
     s.dump(dest, rows)
     s.dump(
@@ -218,6 +230,12 @@ def review(
             for n in notes
         ],
     )
+    evidence = s.read(out / "sound-evidence.json")
+    for row in evidence:
+        for region in quiet:
+            if region["start"] - 0.4 <= row["at"] <= region["end"] + 0.4:
+                row["hold"].extend(region["reasons"])
+    s.dump(out / "sound-evidence.json", evidence)
     if (adapter / "wave-profile.json").is_file():
         import effect_match
 

@@ -141,6 +141,12 @@ def main():
         return
     if cmd != "draft":
         raise ValueError("Unknown review command")
+    if "--timeline-preview" in options:
+        import soundstage
+
+        measured = soundstage.meter(src / "program.wav")
+        if measured.get("truePeakDBTP") is None:
+            raise ValueError("Hold silent program before using cached transcript")
     out.mkdir()
     picture = src / "picture.mp4"
     if not (src / "cuts.json").exists():

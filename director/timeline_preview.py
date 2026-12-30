@@ -85,6 +85,15 @@ def export(src, out, plan):
         rows.append(row)
     original = src / "program.wav"
     before = soundstage.meter(original)
+    if any(
+        before.get(k) is None or not math.isfinite(before[k])
+        for k in ("truePeakDBTP", "integratedLUFS")
+    ):
+        s.dump(
+            out / "audit.json",
+            {"status": "HOLD", "reason": "missing audio measurement", "before": before},
+        )
+        raise ValueError("Hold silent or unmeasurable program audio")
     gain = min(10, -24 - before["integratedLUFS"], -2.2 - before["truePeakDBTP"])
     if not math.isfinite(gain):
         raise ValueError("Invalid audio")

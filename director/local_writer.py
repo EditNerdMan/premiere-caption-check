@@ -9,7 +9,17 @@ def prompt(scene):
     tag = {"hand": "손동작", "smile": "웃음", "both": "웃음과 손동작"}.get(
         scene["signal"], "일반"
     )
-    return f"한국 예능 상황 자막 한 줄. 대사를 반복하지 말고 짧게 함축. 설명 금지.\n화면 {tag}\n대사 {scene['line'][:96]}"
+    intent = scene.get("intent", "")
+    prefix = (
+        f"연출 의도 {intent}\n"
+        if intent
+        in {"욕심·의심", "잠시 멈춤", "진행 전환", "말장난", "상황 해설", "기대와 현실"}
+        else ""
+    )
+    return (
+        prefix
+        + f"한국 예능 상황 자막 한 줄. 대사를 반복하지 말고 짧게 함축. 설명 금지.\n화면 {tag}\n대사 {scene['line'][:96]}"
+    )
 
 
 def choices(line):

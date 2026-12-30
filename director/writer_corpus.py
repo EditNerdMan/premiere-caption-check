@@ -24,7 +24,11 @@ def split(records, held_out):
         out[name].append(
             {
                 "prompt": prompt(
-                    {"signal": row.get("signal", "neutral"), "line": row["line"]}
+                    {
+                        "signal": row.get("signal", "neutral"),
+                        "line": row["line"],
+                        "intent": row.get("intent", ""),
+                    }
                 ),
                 "completion": text,
             }

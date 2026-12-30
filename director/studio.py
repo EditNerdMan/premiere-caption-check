@@ -65,11 +65,14 @@ def pcm(path, rate=SR, limit=None):
 
 
 def transcribe(path, model):
+    audio = pcm(path, 16000)
+    if len(audio) == 0 or not audio.any():
+        return []
     import mlx_whisper
 
     os.environ["HF_HUB_OFFLINE"] = "1"
     data = mlx_whisper.transcribe(
-        pcm(path, 16000),
+        audio,
         path_or_hf_repo=str(model),
         language="ko",
         word_timestamps=True,
