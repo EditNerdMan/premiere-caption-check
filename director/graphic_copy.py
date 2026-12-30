@@ -1,4 +1,4 @@
-"""Create review-only fixed-span text variants. Keep external originals untouched."""
+"""Create review-only variable-length text variants. Keep external originals untouched."""
 
 import base64
 import gzip
@@ -23,25 +23,77 @@ def repack(data, changed):
     return out.getvalue()
 
 
+def refs(y, pos):
+    for start in range(12, pos, 4):
+        vt = start - int.from_bytes(y[start : start + 4], "little", signed=True)
+        if not 12 <= vt < len(y) - 4:
+            continue
+        size = int.from_bytes(y[vt : vt + 2], "little")
+        obj = int.from_bytes(y[vt + 2 : vt + 4], "little")
+        if (
+            vt + size > len(y)
+            or not 4 <= size <= 256
+            or size % 2
+            or not 4 <= obj <= len(y) - start
+        ):
+            continue
+        for i in range(vt + 4, vt + size, 2):
+            off = int.from_bytes(y[i : i + 2], "little")
+            if not 4 <= off <= obj - 4:
+                continue
+            at = off + start
+            if at + int.from_bytes(y[at : at + 4], "little") == pos:
+                yield (at, start, vt, (i - vt) // 2)
+
+
+def resize(raw, buf, pos, b, val):
+    """Relocate one unique text run. All existing style and motion offsets stay put."""
+    if len(raw) % 4 or int.from_bytes(raw[:4], "little") != len(raw) - 12:
+        raise ValueError("unsupported size header")
+    fields = [
+        p
+        for p, base, vt, i in refs(raw, pos)
+        if i == 2 and p == base + 4 and p % 4 == 0
+    ]
+    if len(fields) != 1:
+        raise ValueError("missing or ambiguous style-run reference")
+    field = fields[0]
+    payload = val.encode()
+    buf[field : field + 4] = (len(buf) - field).to_bytes(4, "little")
+    buf[pos + 4 : pos + 4 + len(b)] = bytes(len(b))
+    buf.extend(len(payload).to_bytes(4, "little") + payload + b"\0")
+    buf.extend(bytes((-len(buf)) % 4))
+    buf[:4] = (len(buf) - 12).to_bytes(4, "little")
+
+
 def patch_project(payload, edits):
     with gzip.GzipFile(fileobj=io.BytesIO(payload)) as f:
         xml = f.read(LIMIT + 1)
     if len(xml) > LIMIT:
         raise ValueError("large project")
+    if (
+        not isinstance(edits, dict)
+        or not edits
+        or len(edits) > 32
+        or any(
+            not isinstance(x, str) or not isinstance(y, str) for x, y in edits.items()
+        )
+    ):
+        raise ValueError("invalid text mapping")
     hits = dict.fromkeys(edits, 0)
     for before, after in edits.items():
         if (
             not before
             or before == after
-            or len(before) != len(after)
-            or len(before.encode()) != len(after.encode())
+            or not after.strip()
+            or len(after) > 256
             or not all(
                 c in "\r\n" or c.isprintable() and ord(c) <= 65535
                 for c in before + after
             )
             or re.findall(r"[\r\n]", before) != re.findall(r"[\r\n]", after)
         ):
-            raise ValueError("fixed character and byte span required")
+            raise ValueError("unsupported run or changed line breaks")
 
     def replace(m):
         raw = base64.b64decode(m[2])
@@ -55,7 +107,10 @@ def patch_project(payload, edits):
                     raw[pos : pos + 4] == len(b).to_bytes(4, "little")
                     and raw[pos + 4 : pos + 5 + len(b)] == b + b"\0"
                 ):
-                    buf[pos + 4 : pos + 4 + len(b)] = val.encode()
+                    if len(b) == len(val.encode()):
+                        buf[pos + 4 : pos + 4 + len(b)] = val.encode()
+                    else:
+                        resize(raw, buf, pos, b, val)
                     hits[key] += 1
         if buf == raw:
             return m[0]

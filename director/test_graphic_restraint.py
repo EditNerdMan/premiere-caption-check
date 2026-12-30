@@ -46,6 +46,55 @@ class Review(unittest.TestCase):
         with self.assertRaises(ValueError):
             gc.patch_project(pack(2), {"도전": "반전"})
 
+    def test_variable_payload(self):
+        import struct
+
+        # Inline vtable at 12, object at 20, string offset at 24.
+        raw = (
+            struct.pack("<III4HIII", 28, 0, 0x11223344, 6, 8, 4, 65535, 8, 4, 6)
+            + "반전".encode()
+            + b"\0\0"
+        )
+
+        def change(x, text):
+            xml = (
+                b'<StartKeyframeValue Encoding="base64">'
+                + base64.b64encode(x)
+                + b"</StartKeyframeValue>"
+            )
+            out = gc.patch_project(gzip.compress(xml), {"반전": text})
+            return base64.b64decode(gzip.decompress(out).split(b">")[1].split(b"<")[0])
+
+        for text in ["끝", "드디어 시작", "OK!"]:
+            x = change(raw, text)
+            self.assertEqual(int.from_bytes(x[:4], "little"), len(x) - 12)
+            self.assertEqual(x[4:24], raw[4:24])
+            pos = int.from_bytes(x[24:28], "little") + 24
+            self.assertEqual(
+                int.from_bytes(x[pos : pos + 4], "little"), len(text.encode())
+            )
+            self.assertEqual(x[pos + 4 :].rstrip(b"\0"), text.encode())
+        for invalid in ["", "두\r줄", "가" * 257]:
+            with self.assertRaises(ValueError):
+                change(raw, invalid)
+        with self.assertRaises(ValueError):
+            change(raw[:24] + bytes(4) + raw[28:], "끝")
+
+    def test_spoken_brief(self):
+        from cue_selection import spoken_brief
+
+        words = [
+            [1, 2, "제목은", 0.95],
+            [2, 3, "짧고", 0.99],
+            [3, 3.7, "간결하게", 0.99],
+        ]
+        self.assertEqual(
+            spoken_brief(words, 3.7, 5, [1.5])["emphasis"], "짧고 간결하게"
+        )
+        self.assertIsNone(spoken_brief(words, 3.7, 5, [2.8]))
+        words[1][3] = 0.4
+        self.assertIsNone(spoken_brief(words, 3.7, 5, []))
+
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as p:
             dest = Path(p) / "out"
