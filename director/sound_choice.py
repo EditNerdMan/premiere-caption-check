@@ -76,8 +76,11 @@ def decide(model, program, text, role, at, mixed, speech=False):
     else:
         g = None
     reasons = []
+    # Separate borderline suggestions from the high-confidence listening queue.
     if not g or g["positive_groups"] < 2 or g["rate"] < 0.15:
         reasons.append("low support")
+    elif g["rate"] < 0.20:
+        reasons.append("borderline evidence")
     if re.search(r"사망|부상|재난|사고|희생|장례", text):
         reasons.append("sensitive")
     if role == "dialogue-like" or speech:

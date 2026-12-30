@@ -177,3 +177,23 @@ their shifted times, outside the program, inside protected intervals or
 closer than five seconds to another eligible suggestion stay on hold.
 Use cue_selection.compare_passes on two audit row lists to inspect alternative
 wording. This directional check flags missing and differing primary cues.
+
+### Candidate review and comparisons
+
+* `script_pairs.pairs` accepts a mapping of episode IDs to paragraph lists.
+  Supply blocked targets and excluded episode IDs. Script adjacency alone never
+  approves an example. Check exact wording and mark script provenance separately
+  from screen evidence. Exclude all revisions of evaluation episodes.
+* `shot_alignment.anchors` takes matching grayscale frame grids sampled at the
+  same rate. It returns sparse, monotonic visual correspondences. Check them
+  visually before comparing words or audio. A matching background alone does
+  not establish a matching edit or any measured labor savings.
+* `ae_review.jsx` is an experimental local After Effects script for a blank
+  session and trusted extractions. Select the extraction directory containing
+  inventory.json. It saves new projects and compares layer and key timing on
+  reopen. Review dependencies, expressions, fonts, sample files and actual
+  transitions manually. This script has syntax checks only.
+* Repeated comic lines, early reveals and medical contexts can generate holds.
+  Borderline sound matches stay in learned-sound.json with a hold reason.
+  The 0.20 threshold favors precision and may miss true events. No automatic
+  playback permission is granted by the score.

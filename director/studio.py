@@ -791,7 +791,7 @@ def render(out, rows, p, rate, W, H, total, opts):
         "[a]",
         "-c:v",
         *(
-            ["h264_videotoolbox", "-b:v", "4500k"]
+            ["h264_videotoolbox", "-allow_sw", "1", "-b:v", "4500k"]
             if os.getenv("DIRECTOR_HW") == "1"
             else [
                 "libx264",
