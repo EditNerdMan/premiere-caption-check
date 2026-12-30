@@ -97,3 +97,65 @@ def learn(pairs):
         for k, items in bins.items()
         if len(items) >= 3
     }
+
+
+def cue_profile(episodes):
+    """Use verified onsets only. Nonmatches are unknown, not negative labels."""
+    import project_memory as pm
+
+    bins = defaultdict(list)
+    for episode, (titles, observed) in episodes.items():
+        hits = pm.pair(titles, observed)
+        for i, hit in hits.items():
+            title = titles[i]
+            bins[pm.feature(title["text"])].append(
+                (episode, hit, hit["at"] - title["at"])
+            )
+    profile = {}
+    for key, rows in bins.items():
+        chosen = max(
+            sorted({r["asset"] for _, r, _ in rows}),
+            key=lambda a: sum(r["asset"] == a for _, r, _ in rows),
+        )
+        group = [x for x in rows if x[1]["asset"] == chosen]
+        profile[key] = {
+            "total": len(rows),
+            "support": len(group),
+            "episodes": len({e for e, _, _ in group}),
+            "asset": chosen,
+            "offset": median(d for _, _, d in group),
+            "gain_db": median(r["gain_db"] for _, r, _ in group),
+        }
+    return profile
+
+
+def audition(notes, evidence, profile, spacing=3):
+    import project_memory as pm
+
+    if len(notes) != len(evidence):
+        raise ValueError("mismatched evidence")
+    previous = -float("inf")
+    results = []
+    for note, ev in zip(notes, evidence):
+        t, _, _, text = note["cue"][:4]
+        if t != ev["at"]:
+            raise ValueError("time mismatch")
+        q = profile.get(pm.feature(text))
+        reasons = list(ev["hold"])
+        if (
+            not q
+            or q["support"] < 3
+            or q["episodes"] < 2
+            or q["support"] * 2 < q["total"]
+        ):
+            reasons.append("no repeatable waveform")
+        if q and (q["offset"] < 0 or t + q["offset"] >= note["cue"][1]):
+            reasons.append("outside cue")
+        if q and t + q["offset"] - previous < spacing:
+            reasons.append("spacing")
+        if not reasons:
+            previous = t + q["offset"]
+        results.append(
+            {"at": t, "hold": reasons, "choice": None if reasons else q, "play": False}
+        )
+    return results

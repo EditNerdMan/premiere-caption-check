@@ -114,8 +114,13 @@ def review(
         import local_writer
 
         q["setup"] = " ".join(
-            w[2].strip() for w in words if t - 11 <= w[0] < t - 2.7 and w[3] >= 0.55
+            w[2].strip()
+            for w in words
+            if t - 11 <= w[0] and w[1] <= t - 2.7 and w[3] >= 0.55
         )
+        import story_beats
+
+        q["callback"] = story_beats.recall(words, t, q["line"], sm.fm.RISK)
         if sm.fm.RISK.search(q["setup"]):
             q["setup"] = ""
         if (
@@ -124,6 +129,16 @@ def review(
             and "?" not in q["line"]
         ):
             continue
+        q["reveal"] = max(
+            [t]
+            + [
+                w[1]
+                for w in words
+                if t - 2.7 < w[1] and w[0] < t + 1.2 and w[2].strip() in q["line"]
+            ]
+        )
+        if story_beats.turns(q):
+            q["reveal"] = story_beats.payoff(words, q)
         if scenes and t - scenes[-1]["at"] < 6:
             continue
         scenes.append(q)
@@ -153,15 +168,21 @@ def review(
         if r.get("losses") and r["hold"] == "ungrounded":
             r["hold"] = ""
         examples.append(x)
+        if not r.get("losses") and not r["hold"]:
+            r["hold"] = "unverified free text"
         r["sound"] = advise(sound, x, r, mixed)
     import pair_cues
 
     for r in rows:
         if r["hold"] or not r.get("losses"):
             continue
-        t = r["at"] + 1.2
+        t = max(r["at"] + 0.4, r["reveal"])
+        if t > r["at"] + 2.5:
+            r["hold"] = "late reveal"
+            continue
         nearby = [c for c in cuts if r["at"] < c <= t + 0.6]
         if len(nearby) > 1:
+            r["hold"] = "rapid cuts"
             continue
         if nearby:
             t = max(t, nearby[0])
@@ -169,6 +190,7 @@ def review(
         if end - t < max(1.5, len(r["candidate"]) / 9) or any(
             n["cue"][0] < end + 0.5 and n["cue"][1] > t - 0.5 for n in notes
         ):
+            r["hold"] = "short shot or collision"
             continue
         if not person_visible(motion, t, end):
             r["hold"] = "reaction left frame"
@@ -184,6 +206,8 @@ def review(
             ],
             vision,
         )
+        if not extra:
+            r["hold"] = "screen conflict"
         notes.extend(extra)
     notes.sort(key=lambda n: n["cue"][0])
     s.dump(dest, rows)
@@ -194,6 +218,17 @@ def review(
             for n in notes
         ],
     )
+    if (adapter / "wave-profile.json").is_file():
+        import effect_match
+
+        s.dump(
+            out / "wave-review.json",
+            effect_match.audition(
+                notes,
+                s.read(out / "sound-evidence.json"),
+                s.read(adapter / "wave-profile.json"),
+            ),
+        )
     return {"total": len(rows), "review": sum(not r["hold"] for r in rows)}
 
 

@@ -143,3 +143,11 @@ Use the resulting JSONL files for local adapter training and evaluate on an unto
 - `effect_match.scan` accepts mono reference and stem arrays at the same sample rate. Trim to the source in-point, restore the window offset, then use `link` per episode with matching asset identifiers. `learn` summarizes recurring observations. Gain is relative to the reference. Residual alignment error is not a creative delay. Playback remains off.
 - `motion_archive.sequences` and `snapshot` preserve available numbered frames. Check expected head, tail and cadence against the edit. `archive` keeps a verified project copy and a component index. Linked media, fonts, plugins and native text editability require separate checks.
 - Keep footage, scripts, project copies, models and manifests private. A matched audio window or a sampled still cannot establish caption acceptance, full animation fidelity or labor savings.
+
+## Editorial review and native templates
+
+The local personal writer can use role references, repeated speech, a pun or a callback with a shared topic in the previous 90 seconds. These are conditional suggestions. Roles are inferred from speech, not verified speaker identities. A single word crossing the context boundary cannot count as two utterances. Keep the first draft and its hash separate from subsequent editorial tuning.
+
+Optional sound review uses `effect_match.cue_profile` on a mapping from episode IDs to (titles, waveform-confirmed hits). Each hit has an asset ID, onset in seconds and relative gain_db. Save the resulting private JSON as wave-profile.json inside the adapter directory. Inspect wave-review.json for holds. Missing waveform evidence is unknown. No new audio is mixed automatically. Evaluate decisions against explicit silent and insertion examples before enabling any playback workflow.
+
+Use `template_source.preserve(path, new_folder)` locally for compatible MOGRTs. It stores the intact archive and single embedded Premiere or After Effects project under fixed filenames and verifies both byte streams. Retain the archive for dependencies. An isolated project may not open without them. No plugins, scripts or templates are executed. Font availability and matching renders must be checked separately. Do not redistribute source packages.

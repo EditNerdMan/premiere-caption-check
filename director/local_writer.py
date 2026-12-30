@@ -77,6 +77,11 @@ def reaction_options(row):
     line = row["line"]
     signal = row["signal"]
     prior = row.get("setup", "")
+    import story_beats
+
+    opts = story_beats.turns(row)
+    if opts:
+        return opts
     if (
         prior
         and re.search("쉽|자신 있|금방|간단|문제없", prior)
