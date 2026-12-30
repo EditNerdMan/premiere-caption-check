@@ -119,7 +119,7 @@ struct Studio: View {
             selected=nil;query="";flagOnly=false;seconds=0
             package=path
             player=AVPlayer(url:URL(fileURLWithPath:child(path,files.fileExists(atPath:child(path,"monitor.mp4")) ? "monitor.mp4":"preview.mp4")))
-            status="가편 검토 · 수정 후 새 렌더로 반영하세요."
+            status="검토 대상 "+String(rows.filter{$0.flag}.count)+"개 · 주황색 항목을 확인한 후 새 렌더로 출력하세요."
         }
     }
     func writeScript(){
@@ -154,6 +154,7 @@ struct Studio: View {
         task(["feedback.py",source,child(package,"edit.csv"),approved,out]){_ in profile=out;status="새 프로필 저장 · "+out}
     }
     func start(){
+        guard let duration=Double(length),duration.isFinite,duration>0,duration<=7200 else {status="처리 길이를 0초 초과 7200초 이하로 입력하세요.";return}
         if !music.isEmpty && voice.isEmpty {status="배경음 믹싱에는 분리된 대사 WAV가 필요합니다.";return}
         guard let n=Double(length),n>0,n.isFinite,!input.isEmpty,let dir=choose(true) else{return}
         let out=child(dir,"Director-"+UUID().uuidString.prefix(8))
@@ -186,6 +187,15 @@ struct Studio: View {
                     Text("01   소스와 연출").font(.headline)
                     Picker("장르",selection:$genre){Text("예능").tag("variety");Text("다큐").tag("documentary");Text("인터뷰").tag("interview")}
                     picker("가편 영상",$input)
+                    if !input.isEmpty {
+                        Button("영상 전체 길이 적용"){
+                            let duration=AVURLAsset(url:URL(fileURLWithPath:input)).duration.seconds
+                            if duration.isFinite && duration>0 && duration<=7200 {
+                                length=String(Int(ceil(duration)))
+                                status="전체 구간을 선택했습니다. 새 작업을 눌러 결과 저장 위치를 선택하세요."
+                            } else {status="두 시간 이내 구간을 초 단위로 입력하세요."}
+                        }
+                    }
                     picker("대사 WAV",$voice)
                     Button("영상·대사 싱크 진단") {
                         guard let dir=choose(true) else {return}
@@ -247,9 +257,11 @@ struct Studio: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  10 RC").font(.title2.bold())
+                Text("Director Studio").font(.title2.bold())
                 Spacer()
-                Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
+                Button("시작 안내"){NSWorkspace.shared.open(root.appendingPathComponent("START.html"))}
+                Button("시간 측정"){NSWorkspace.shared.open(root.appendingPathComponent("sessions.html"))}
+                Button("결과 불러오기"){if let dir=choose(true){load(dir)}}
                 Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
             }
             Divider()
