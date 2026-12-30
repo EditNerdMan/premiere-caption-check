@@ -445,13 +445,16 @@ def sounds(rows, fps, source, p, folder, out, mute):
         planned = {
             k: (r["at"], r["band"], r["peak"]) for k, r in plan.items() if r["selected"]
         }
+    audition = out.parent / "roughcut-fx.json"
+    if audition.exists():
+        planned = {c["frame"]: (c["at"], c["band"], -23) for c in read(audition)}
     previous = []
     last = -100
     for row in rows:
         sec = row["start"] / fps
         band = row.get("sound", "auto")
         ceiling = -18
-        if band == "auto" and p.get("director"):
+        if band == "auto" and (p.get("director") or audition.exists()):
             sec, band, learned_peak = planned.get(row["start"], (sec, "off", -18))
             ceiling = max(-35, min(-18, learned_peak))
         if (
@@ -869,6 +872,8 @@ def main():
         "--genre", choices=["documentary", "variety", "interview"], default="variety"
     )
     parser.add_argument("--roster", type=Path)
+    parser.add_argument("--conform", action="store_true")
+    parser.add_argument("--roughcut", action="store_true")
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--terms", type=Path)
     parser.add_argument("--library", type=Path)
@@ -879,6 +884,8 @@ def main():
     )
     parser.add_argument("--ambience", type=Path)
     opts = parser.parse_args()
+    if opts.conform and (not opts.voice or opts.edit):
+        parser.error("Conform needs separate voice and fresh transcription")
     if opts.ambience and not opts.music:
         parser.error("Use isolated dialogue and music with ambience")
     if opts.music and not opts.voice:
@@ -984,7 +991,17 @@ def main():
     )
     with av.open(str(out / "picture.mp4")) as movie:
         total = movie.streams.video[0].frames
-    if opts.voice:
+    if opts.conform:
+        import conform
+
+        result = conform.prepare(src, opts.voice, out, opts.start, opts.seconds)
+        if result["guideFrames"]:
+            if opts.music:
+                raise ValueError(
+                    "Guide fallback contains mixed audio. Remove music for review."
+                )
+            opts.mute = True
+    elif opts.voice:
         ff(
             "-ss",
             opts.start,
@@ -1044,7 +1061,7 @@ def main():
             "pcm_s16le",
             out / "ambience.wav",
         )
-    if opts.music:
+    if opts.music or opts.roughcut:
         soundstage.prepare(out, opts.music, opts.start, total / float(rate))
     if not opts.edit and opts.relisten:
         import relisten
@@ -1084,6 +1101,15 @@ def join_scan(out, scan, faces):
 
 
 def finish(out, rows, p, rate, total, opts):
+    if (
+        getattr(opts, "roughcut", False)
+        and not opts.edit
+        and not getattr(opts, "roster", None)
+        and not (out / "roster.json").exists()
+    ):
+        import roughcut
+
+        rows[:] = roughcut.split_long(rows, read(out / "words.json"), float(rate))
     if opts.bank:
         direction.index(opts.bank, out / "bank")
         opts.fx = out / "bank"
@@ -1156,6 +1182,12 @@ def finish(out, rows, p, rate, total, opts):
         import spotting
 
         dump(out / "speech-offsets.json", spotting.snap(fx, read(out / "words.json")))
+    if getattr(opts, "roughcut", False) and not opts.edit:
+        import roughcut
+
+        fx = roughcut.export(
+            out, rows, ideas, read(out / "words.json"), float(rate), p, opts.fx
+        )
     dump(out / "auditions.json", fx)
     dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)

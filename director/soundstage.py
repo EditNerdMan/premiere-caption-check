@@ -74,7 +74,7 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
             return f
 
         v = read(voice)
-        m = read(music)
+        m = read(music) if music else None
         e = read(effects) if effects else None
         room = read(ambience) if ambience else None
         if not -60 <= room_db <= 0:
@@ -102,6 +102,8 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
         gain = 0.32
         peak = 0.0
         limited = ducked = 0
+        fx_gain = 1.0
+        attenuated = 0
         for pos in range(0, total, 960):
             n = min(total - pos, 960)
             speech = block(v, n)
@@ -110,7 +112,16 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
             ducked += int(active)
             target = 0.095 if active else 0.32
             end = gain + (target - gain) * (0.6 if gain > target else 0.045)
-            x = speech + bed * np.linspace(gain, end, n)[:, None] + block(e, n)
+            effect = block(e, n)
+            target_fx = 0.40 if active else 1.0
+            next_gain = fx_gain + (target_fx - fx_gain) * (0.85 if active else 0.12)
+            attenuated += int(active and np.max(np.abs(effect)) > 0.0001)
+            x = (
+                speech
+                + bed * np.linspace(gain, end, n)[:, None]
+                + effect * np.linspace(fx_gain, next_gain, n)[:, None]
+            )
+            fx_gain = next_gain
             if room:
                 x = x + block(room, n) * 10 ** (room_db / 20)
             if x.shape[1] == 1:
@@ -127,6 +138,7 @@ def mix(voice, music, effects, out, ambience=None, room_db=-12):
             "peakDBFS": round(studio.db(np.array([peak])), 2),
             "duckedSeconds": round(ducked * 0.02, 2),
             "limitedBlocks": limited,
+            "fxDuckedBlocks": attenuated,
         }
 
 
@@ -188,7 +200,7 @@ def prepare(folder, source, start, movieSeconds):
         )
     result = mix(
         folder / "program.wav",
-        music,
+        music if music.is_file() else None,
         folder / "effects.wav",
         folder / "monitor.wav",
         (folder / "ambience.wav") if (folder / "ambience.wav").is_file() else None,

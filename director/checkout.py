@@ -40,7 +40,7 @@ def audit(folder):
             delta = f.getnframes() - frames * f.getframerate() / rate
             if f.getframerate() != 48000 or not 0 <= delta < 1:
                 warnings.append(name)
-    if (folder / "music.wav").exists() and read("level.json").get(
+    if (folder / "monitor.wav").exists() and read("level.json").get(
         "withinTolerance"
     ) is not True:
         warnings.append("loudness")
@@ -52,7 +52,7 @@ def audit(folder):
         if read("guide.json").get("timeline") != signature(folder / "ready.json"):
             warnings.append("stale-guide")
     return {
-        "build": "8.0 RC",
+        "build": "9.0 RC",
         "status": "REVIEW" if not warnings else "HOLD",
         "frames": frames,
         "cues": m["cues"],
