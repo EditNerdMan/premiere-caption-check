@@ -86,3 +86,16 @@ The learn command also estimates phrase length, punctuation and commonly used fo
 For mixed HD sources add `--timeline-preview` to the draft command. This writes a local Premiere XML, transparent title cards, a copy of the conformed video, measured stereo PCM and an audit log. It skips the video preview encode. Existing mixes stay free of extra effects. On dry material the archive shortlist separately checks speech, cuts, sensitive context and support. Held suggestions do not count as approvals.
 
 For changed cuts use finishing_memory.match_scene on two 2 Hz grayscale proxies (46 by 80 pixels). It compares five frames and abstains on ambiguous or weak matches. Inspect the paired frames. A match only identifies a likely shot. Count wording, placement and sound matches separately.
+
+## Linking scenes on the editor's machine
+
+Build SceneRead on macOS with `swiftc -O SceneRead.swift -o SceneRead`. Run `./SceneRead movie.mp4 times.json newFolder` on approved training footage. Supply an array of sample times in seconds. This saves numbered local PNGs and observations.json. Match the source and the finished sequence independently of edit order. Keep original video, frames, OCR results and profiles private.
+
+Use `python scene_memory.py series.json manifest.json learned.json`. Paths in the manifest are relative to it. Provide the following JSON files using the listed keys.
+
+* `pairs` contains an array with rough seconds `at`, final seconds `master`, mean grayscale error `error` and next-best distance gap `margin`. Use five-frame comparisons from matching 2 Hz proxies. Sample at uniform intervals for rate estimates.
+* `words` and `motion` refer to the studio transcript and gesture samples. `events` contains isolated effect onsets with seconds `at` and frequency class `band`. Never treat a full mix as a separate effects stem.
+* `readings` and `originals` point to the respective final and rough observations. OCR subtraction reduces existing signage but cannot guarantee authorship. Inspect the matches.
+* Optional `cards` entries pair a `titles` file of native graphic observations in sample order with an `images` directory produced by SceneRead. The renderer approximates a light caption strip. It does not reproduce speaker identities, logos, artwork or transitions.
+
+Pass learned.json via `--series` when drafting a different episode. Reuse it as the parent when saving preferences. Scene associations gate short Korean suggestions and audition hints. The rules use lip and wrist geometry as cues, not proof of a person's inner state. Audio recommendations never add files automatically. Inspect existing source captions and all generated text before approval.

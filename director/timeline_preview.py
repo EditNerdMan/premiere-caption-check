@@ -57,7 +57,21 @@ def export(src, out, plan):
         row = {"start": start, "end": end, "text": text, "role": role, "kind": "focus"}
         p = {"y": style.get("treatment", {}).get("center", style["design"][3])}
         tile = show_pass.paint(style, row, 1920, 1080, 1)
-        pos, flags = s.place(row, tile, 1920, 1080, p, vision, fps, [])
+        protect = style.get("treatment", {}).get("strap") and role != "speech"
+        if protect:
+            p["y"] = 0.68
+        pos, flags = s.place(
+            row,
+            tile,
+            1920,
+            1080,
+            p,
+            vision,
+            fps,
+            [(0, 0.77, 1, 0.23)] if protect else [],
+        )
+        if protect and pos[1] + tile.height > 0.77 * 1080:
+            raise ValueError("Lower third overlap")
         if len(text) / (b - a) > 12:
             flags.append("speed")
         row.update(x=pos[0], y=pos[1], flags=flags)

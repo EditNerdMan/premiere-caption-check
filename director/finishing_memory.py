@@ -197,6 +197,10 @@ def paint_reference(text, ref, style, width, height, factor):
     for field in ("fill", "edge"):
         if not re.fullmatch("#[0-9a-fA-F]{6}", ref[field]):
             raise ValueError("Invalid color")
+    if ref.get("strap"):
+        import scene_memory
+
+        return scene_memory.strap(text, ref, width, height, factor)
     size = round(min(86, max(46, ref["height"] * height * 1.12)) * factor)
     while size > 18:
         font = localfonts.font_for(style.get("font"), size, True)

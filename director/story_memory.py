@@ -273,7 +273,16 @@ def learn(folder, destination, parent=None):
 def update(style, key, notes, rows):
     profile = {
         k: style[k]
-        for k in ("design", "name", "votes", "paired", "archive", "habits", "treatment")
+        for k in (
+            "design",
+            "name",
+            "votes",
+            "paired",
+            "archive",
+            "habits",
+            "treatment",
+            "scenes",
+        )
         if k in style
     }
     sessions = dict(style.get("sessions", {}))

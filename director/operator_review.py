@@ -234,6 +234,20 @@ def main():
         finishing_memory.contrasts(words, s.read(src / "cuts.json"), duration, habits)
         + plan["notes"]
     )
+    scenes = plan["design"].get("scenes")
+    if scenes:
+        import scene_memory
+
+        added, scene_reviews = scene_memory.proposals(
+            words,
+            s.read(motion),
+            s.read(src / "cuts.json"),
+            duration,
+            scenes,
+            plan["mixed"],
+        )
+        plan["notes"] = added + plan["notes"]
+        plan["scene_review"] = scene_reviews
     plan["digest"] = fingerprint(src)
     plan["notes"], plan["held_personal"] = story_memory.personalize(
         plan["notes"],
@@ -248,6 +262,20 @@ def main():
     )
     if habits:
         plan["notes"], plan["held_copy"] = finishing_memory.guard_copy(plan["notes"])
+    if scenes:
+        plan["notes"], plan["held_scene_copy"] = scene_memory.trim(plan["notes"])
+        active = {
+            n["cue"][0] for n in plan["notes"] if n["signal"].startswith("scene-")
+        }
+        plan["listen_only"].extend(
+            {
+                "at": q["at"],
+                "why": "장면별 청취 후보 · " + str(q["band"]),
+                "play": False,
+            }
+            for q in plan["scene_review"]
+            if not q["hold"] and q["at"] in active
+        )
     import project_memory
 
     references = project_memory.advise(plan, duration)

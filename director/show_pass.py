@@ -294,6 +294,10 @@ def paint(style, row, W, H, factor):
     color = warm if row["role"] in ("turn", "question", "figure") else cool
     ref = style.get("treatment")
     if ref:
+        if ref.get("strap") and row["role"] != "speech":
+            import scene_memory
+
+            return scene_memory.aside(row["text"], ref, W, H, factor)
         import finishing_memory
 
         return finishing_memory.paint_reference(
@@ -402,6 +406,11 @@ def render(src, out, plan):
     original = s.place
 
     def place(row, plate, W, H, p, *args):
+        if style.get("treatment", {}).get("strap") and row["role"] != "speech":
+            p = dict(p, y=0.68)
+            return original(
+                row, plate, W, H, p, *args[:-1], [*args[-1], (0, 0.77, 1, 0.23)]
+            )
         return original(
             row,
             plate,
