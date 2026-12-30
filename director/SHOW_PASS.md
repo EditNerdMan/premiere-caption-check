@@ -133,3 +133,13 @@ Sound labels use nearby linked events. A missing event is a proxy for holding a 
 
 
 Use `python scene_bank.py validate training.json validation.json approved.json` on two disjoint episode sets from one program. Supply linked rows with a program field. Only use the resulting templates for preview. Each role and length category needs ten or more held-out samples with at least 95% joint agreement on font and vertical center within 12 pixels at 1080p. These are conservative preview defaults. This check cannot certify animated effects, fonts installed on the editing machine or editorial quality.
+
+## Private writer and original-source checks
+
+Run `python writer_corpus.py reviewed.json private-split --hold-out episode-B` in the local runtime. Use a new output path. The input is an array of records containing episode, line, target, role (situation), approved (true) and optional signal (neutral, hand, smile or both). Assign a stable program and episode key before splitting. Review source labels and rights locally first. Normalized repeated targets are reserved for validation first. Only reviewed records qualify. Never substitute dialogue transcripts or multiply records to hit a quota.
+
+Use the resulting JSONL files for local adapter training and evaluate on an untouched episode. For draft review, pass the private adapter directory with targets.json and sound.json to `--personal-writer`. The adapter scores constrained suggestions. Free text stays off the preview timeline. Gesture, expression and earlier dialogue are supporting evidence. They do not establish intent. Screen changes and repeated text can veto placement. The preview requires editorial review.
+
+- `effect_match.scan` accepts mono reference and stem arrays at the same sample rate. Trim to the source in-point, restore the window offset, then use `link` per episode with matching asset identifiers. `learn` summarizes recurring observations. Gain is relative to the reference. Residual alignment error is not a creative delay. Playback remains off.
+- `motion_archive.sequences` and `snapshot` preserve available numbered frames. Check expected head, tail and cadence against the edit. `archive` keeps a verified project copy and a component index. Linked media, fonts, plugins and native text editability require separate checks.
+- Keep footage, scripts, project copies, models and manifests private. A matched audio window or a sampled still cannot establish caption acceptance, full animation fidelity or labor savings.

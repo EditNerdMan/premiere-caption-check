@@ -292,7 +292,9 @@ def write(data, model):
             return "손이 줄자" if short else "때마침 등장한 인간 줄자"
         if re.search("제가|저요|저부터|먼저", line):
             return "손이 먼저 출석"
-    if re.search("잠깐|잠시만", line) and re.search("다시|취소|아니", line):
+    if re.search("잠깐|잠시만", line) and re.search(
+        "말을? 바꿀|취소|철회|다시 말할|없던 걸로", line
+    ):
         return "방금 그 말, 회수합니다"
     if re.search("분명|확실|자신 있", line) and re.search("아마|같은데|모르겠", line):
         return "확신 끝에 붙은 물음표"

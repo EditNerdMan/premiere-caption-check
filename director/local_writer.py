@@ -70,6 +70,60 @@ def score(net, tok, row, option):
     )
 
 
+def reaction_options(row):
+    """Rank only when a visible action or a linked reversal supports the line."""
+    import re
+
+    line = row["line"]
+    signal = row["signal"]
+    prior = row.get("setup", "")
+    if (
+        prior
+        and re.search("쉽|자신 있|금방|간단|문제없", prior)
+        and re.search("어렵|잠깐|못 하|안 되|다시", line)
+    ):
+        return ["방금 그 자신감은 어디로", "[큰소리 잠시 보류]"]
+    if (
+        prior
+        and re.search("마지막|한 번만|끝났", prior)
+        and re.search("다시|또 한|한 번 더|한번 더", line)
+    ):
+        return ["끝나지 않는 마지막", "[마지막 한 번 더]"]
+    if re.search(r"(뭐야|왜|뭔데)[? !,]*\1", line) and "?" in line:
+        return ["물음표 두 배 적립", "[질문도 앙코르]"]
+    if (
+        re.search("강아지|반려견", line)
+        and re.search("음악|노래", line)
+        and "들려" in line
+    ):
+        if "녹음" in line:
+            return ["마이크 앞에선 가수, 끝나면 관객", "짖고 듣고 일견이역"]
+        return ["네 발 달린 관객들", "[오늘의 청중은 강아지]"]
+    if "킁킁" in line and re.search("와서|다가와|다가오", line):
+        return ["코로 먼저 읽는 첫인상", "[인사는 코끝으로]"]
+    if signal in ("both", "smile"):
+        if re.search("분위기.{0,5}좋", line) and re.search("산만해지|집중이 안", line):
+            return ["분위기 합격, 집중력 재시험", "분위기는 모이고 시선은 흩어지고"]
+        if re.search(r"(쟤|저 친구|저기).{0,6}(졸아|졸고|존다)(?![가-힣])", line):
+            if re.search("틀어|들려|재생", prior):
+                return ["재생 누르니 절전 모드", "감상평은 눈꺼풀로"]
+            return ["눈꺼풀은 퇴근 중", "[웃는 쪽과 조는 쪽]"]
+        if re.search("안 웃|웃으면 안|진지|참아", line):
+            return ["입꼬리만 따로 회의 중", "[웃음 참기 연장전]"]
+        if re.search("좋아|재밌|재미있|신나|기분 좋", line):
+            return ["표정이 먼저 한 대답", "[웃음으로 선공개]"]
+        if re.search("아니에요|아닙니다|아니야", line):
+            return ["말끝에 붙은 웃음", "[웃으며 부인 중]"]
+    if signal in ("hand", "both"):
+        if re.search("음악|노래", line) and "좋아해" in line and "텐데" in line:
+            return ["기대 반 걱정 반 손짓까지", "[손끝까지 간절한 선곡]"]
+        if re.search("이쪽으로|저쪽으로|여기로|저기로|방향", line):
+            return ["[손끝을 따라가면]", "손끝에서 시작된 안내"]
+        if re.search("손으로|이렇게 해|따라 해|해 볼게|해볼게", line):
+            return ["[설명에 손짓 추가]", "말 한 줄에 손짓 한 번"]
+    return choices(line)
+
+
 def main():
     import mlx_lm
 
@@ -79,7 +133,7 @@ def main():
     )
     rows = json.loads(source.read_text())
     for row in rows:
-        opts = choices(row["line"])
+        opts = reaction_options(row)
         if opts:
             row["losses"] = {x: score(net, tok, row, x) for x in opts}
             row["candidate"] = min(opts, key=row["losses"].get)

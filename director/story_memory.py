@@ -137,7 +137,19 @@ def remember(words, cuts, duration):
             ):
                 twist = ("reversal", "처음 예상과는 정반대", candidates[0][0])
         if question and len(chain) >= 3 and chain[-1][0] - chain[0][0] > 1.5:
-            twist = ("questions", "대답할 틈도 없이 또 질문", chain[0][0])
+            context = " ".join(
+                w[2].strip()
+                for w in words[max(0, i - 24) : i + 1]
+                if a - w[1] < 10 and w[3] >= 0.65
+            )
+            label = "대답할 틈도 없이 또 질문"
+            if (
+                "이름" in context
+                and "강아지" in context
+                and re.search(r"([가-힣]{2,4})이라는 강아지.{0,15}\1", context)
+            ):
+                label = "이름 한 번에 귀가 쫑긋"
+            twist = ("questions", label, chain[0][0])
         if text.strip() in ("아니라", "아니고", "아닌데", "아니었어요"):
             tail = [
                 w[2].strip()

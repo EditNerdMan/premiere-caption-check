@@ -111,13 +111,27 @@ def review(
             continue
         if q["uncertain"] or q["sensitive"] or len(q["line"]) < 6:
             continue
-        if q["signal"] == "neutral" and "?" not in q["line"]:
+        import local_writer
+
+        q["setup"] = " ".join(
+            w[2].strip() for w in words if t - 11 <= w[0] < t - 2.7 and w[3] >= 0.55
+        )
+        if sm.fm.RISK.search(q["setup"]):
+            q["setup"] = ""
+        if (
+            not local_writer.reaction_options(q)
+            and q["signal"] == "neutral"
+            and "?" not in q["line"]
+        ):
             continue
         if scenes and t - scenes[-1]["at"] < 6:
             continue
         scenes.append(q)
     source = out / "writer-input.json"
     dest = out / "writer-output.json"
+    import local_writer
+
+    scenes.sort(key=lambda q: (not bool(local_writer.reaction_options(q)), q["at"]))
     s.dump(source, scenes[:40])
     subprocess.run(
         [
@@ -131,7 +145,7 @@ def review(
         check=True,
         timeout=600,
     )
-    rows = s.read(dest)
+    rows = sorted(s.read(dest), key=lambda r: r["at"])
     for r in rows:
         x = r["candidate"]
         r["reviewOnly"] = True
