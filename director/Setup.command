@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 command -v uv >/dev/null || { echo "Install uv first."; exit 1; }
-./build.sh
+bash build.sh
 swiftc -O -suppress-warnings Guard.swift -o guard-video
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt

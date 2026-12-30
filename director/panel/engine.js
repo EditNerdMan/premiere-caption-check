@@ -1,6 +1,8 @@
 'use strict';
 const ux=require('uxp'),pp=require('premierepro');
 const fs=ux.storage.localFileSystem;
+let cancelBatch=false;
+document.getElementById("stop").onclick=()=>{cancelBatch=true;};
 let running=false,reviewSession=null;
 async function navigate(step){
   const r=reviewSession;
@@ -81,7 +83,7 @@ async function assemble(p,paths,meta,emit){
     const end=Number((await clip.getEndTime()).ticks)/tb;
     check(key(await media.getMediaFilePath())===key(paths[i])&&!await media.isOffline(),'Wrong media '+i);
     await emit(names[i]+' '+end.toFixed(2));
-    check(Number((await clip.getStartTime()).ticks)===0&&Math.abs(end-meta.frames)<2,'Sync '+i);
+    check(Number((await clip.getStartTime()).ticks)===0&&Math.round(end)===meta.frames,'Sync '+i);
   }
   reviewSession={p,s,frames:meta.flags||[],cursor:-1,tb,graphics:meta.graphics||[],srt:null};
   document.getElementById('review').textContent='검토 '+reviewSession.frames.length+'개 · 효과음 '+(meta.sounds||0)+'개';
@@ -126,7 +128,8 @@ async function placeGraphic(path,batch=false){
  const cue=batch?r.graphics[0]:r.graphics.find(x=>x.start===r.frames[r.cursor]);
  check(cue&&typeof cue.text==='string'&&Number.isInteger(cue.end)&&cue.end>cue.start,'이전 또는 다음 경고로 자막을 선택하세요.');
  check(!r.tried,'시험 시퀀스를 이미 만들었습니다.');
- const list=batch?r.graphics.slice(0,12):[cue];
+ cancelBatch=false;
+ const list=batch==='all'?r.graphics:batch?r.graphics.slice(0,12):[cue];
  serialize(list,r.tb);
  r.tried=true;
  const root=await r.p.getRootItem(),v=await r.s.getVideoTrack(0);
@@ -138,6 +141,8 @@ async function placeGraphic(path,batch=false){
  const editor=await pp.SequenceEditor.getEditor(s);
  const tick=f=>pp.TickTime.createWithTicks(String(f*r.tb));
  for(const [index,cue] of list.entries()){
+ if(cancelBatch)return index+'개 완료 · 중단';
+ if(batch==='all')document.getElementById('log').textContent=(index+1)+' / '+list.length;
  const project=await pp.Project.getActiveProject();
  check(project.path===r.p.path&&String((await project.getActiveSequence()).guid)===String(s.guid),'Stop · project or sequence changed');
  const status=await insertOne(cue,index);
@@ -195,7 +200,7 @@ async function placeGraphic(path,batch=false){
  return 'MOGRT '+start+'–'+end+(durationOK?' · duration verified · ':' · 길이 수정 필요 · ')+(updated?'text verified':'텍스트 직접 입력 필요');
 }
 }
-for(const id of ['srt','graphic','batch']){
+for(const id of ['srt','graphic','batch','all']){
  document.getElementById(id).onclick=async()=>{
   if(running)return;
   running=true;
@@ -204,7 +209,7 @@ for(const id of ['srt','graphic','batch']){
    if(id==='srt')status.textContent=await importCaptions();
    else{
     const f=await fs.getFileForOpening({types:['mogrt']});
-    if(f)status.textContent=await placeGraphic(f.nativePath,id==='batch');
+    if(f)status.textContent=await placeGraphic(f.nativePath,id==='all'?'all':id==='batch');
    }
   }catch(e){status.textContent=String(e);}
   finally{running=false;}

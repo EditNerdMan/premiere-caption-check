@@ -31,3 +31,8 @@ test('Director 6 stops on the first text readback failure',async()=>{
  await assert.rejects(ctx.placeGraphic('file',true),/직접 입력/);
  assert.equal(items.length,1);
 });
+test('Director 7 processes all 15 captions in explicit full mode',async()=>{
+ const {ctx,items}=panel(false);
+ assert.match(await ctx.placeGraphic('file','all'),/^15 graphics verified/);
+ assert.equal(items.length,15);
+});

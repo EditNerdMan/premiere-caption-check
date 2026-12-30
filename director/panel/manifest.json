@@ -1,8 +1,8 @@
 {
   "manifestVersion": 5,
-  "id": "com.editnerdman.director60",
-  "name": "Director Studio 6",
-  "version": "6.0.0",
+  "id": "com.editnerdman.director70",
+  "name": "Director Studio 7",
+  "version": "7.0.0",
   "main": "index.html",
   "host": {
     "app": "premierepro",
@@ -12,9 +12,9 @@
   "entrypoints": [
     {
       "type": "panel",
-      "id": "director60",
+      "id": "director70",
       "label": {
-        "default": "Director Studio 6"
+        "default": "Director Studio 7"
       },
       "minimumSize": {
         "width": 310,

@@ -58,6 +58,9 @@ def style(p, design):
 
 
 def refine(rows, words, fps, total):
+    from bisect import bisect_left
+
+    indexed = sorted((round(w[0] * fps), i) for i, w in enumerate(words))
     review = []
     for i, r in enumerate(rows):
         raw = r["text"]
@@ -70,7 +73,10 @@ def refine(rows, words, fps, total):
         if text != raw:
             tags.append("format")
         probs = [
-            float(w[3]) for w in words if r["start"] <= round(w[0] * fps) < r["end"]
+            float(words[j][3])
+            for _, j in indexed[
+                bisect_left(indexed, (r["start"],)) : bisect_left(indexed, (r["end"],))
+            ]
         ]
         if re.search(r"[a-zA-Z]{3,}", text) and probs and min(probs) < 0.4:
             tags.append("foreign")

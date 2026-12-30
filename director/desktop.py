@@ -80,6 +80,7 @@ def revise(src, changes, out, fx=None, render=False):
             "words.json",
             "roster.json",
             "music.wav",
+            "ambience.wav",
         ):
             if (src / name).is_file():
                 shutil.copy2(src / name, dest / name)

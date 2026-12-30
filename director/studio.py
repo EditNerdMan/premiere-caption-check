@@ -824,7 +824,7 @@ def correct(rows, terms):
 def align_tail(out, total, rate):
     path = out / "program.wav"
     with wave.open(str(path)) as f:
-        target = round(total * SR / rate)
+        target = math.ceil(total * SR / rate)
         delta = target - f.getnframes()
         if abs(delta) > min(round(0.1 * SR), round(2 * SR / rate)):
             raise ValueError("Check A/V duration")
@@ -835,7 +835,11 @@ def align_tail(out, total, rate):
             left = target
             while left:
                 size = min(left, SR)
-                dest.writeframesraw(f.readframes(size).ljust(size * 4, b"\0"))
+                dest.writeframesraw(
+                    f.readframes(size).ljust(
+                        size * f.getnchannels() * f.getsampwidth(), b"\0"
+                    )
+                )
                 left -= size
     (out / "aligned.wav").replace(path)
     dump(out / "tail.json", {"samplesAdded": delta})
@@ -846,6 +850,7 @@ def main():
     parser.add_argument("target", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--ref", help="analysis.json, direct URL or local video")
+    parser.add_argument("--rhythm", type=Path)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--pdf", type=Path)
     parser.add_argument("--page", type=int, default=0)
@@ -872,7 +877,10 @@ def main():
     parser.add_argument(
         "--draft-model", type=Path, default=os.getenv("DIRECTOR_DRAFT_MODEL")
     )
+    parser.add_argument("--ambience", type=Path)
     opts = parser.parse_args()
+    if opts.ambience and not opts.music:
+        parser.error("Use isolated dialogue and music with ambience")
     if opts.music and not opts.voice:
         parser.error("Music requires separate dialogue")
     if (opts.profile or opts.library) and opts.ref or (opts.library and opts.profile):
@@ -1017,7 +1025,25 @@ def main():
             correct(rows, book)
     if not rows:
         raise ValueError("No speech cues")
+    if opts.rhythm:
+        p["rhythm"] = read(opts.rhythm)
     finish(out, rows, p, rate, total, opts)
+    if opts.ambience:
+        ff(
+            "-ss",
+            opts.start,
+            "-t",
+            total / float(rate),
+            "-i",
+            opts.ambience,
+            "-ac",
+            2,
+            "-ar",
+            48000,
+            "-c:a",
+            "pcm_s16le",
+            out / "ambience.wav",
+        )
     if opts.music:
         soundstage.prepare(out, opts.music, opts.start, total / float(rate))
     if not opts.edit and opts.relisten:
@@ -1112,10 +1138,21 @@ def finish(out, rows, p, rate, total, opts):
     ideas = broadcast.propose(
         rows, read(out / "vision.json"), labels, float(rate), p.get("policy", {})
     )
-    dump(out / "direction.json", ideas)
-    dump(
-        out / "auditions.json", soundstage.candidates(rows, ideas, float(rate), opts.fx)
+    import producer
+    import rhythm
+
+    producer.assign(
+        rows, ideas, {} if opts.edit or opts.design else p.get("speakerStyles", {})
     )
+    dump(out / "direction.json", ideas)
+    fx = soundstage.candidates(rows, ideas, float(rate), opts.fx)
+    if p.get("rhythm"):
+        alternative = rhythm.select(
+            rows, ideas, float(rate), p["rhythm"], len(fx), opts.fx
+        )
+        producer.curate(opts.fx, alternative)
+        dump(out / "experimental-timing.json", alternative)
+    dump(out / "auditions.json", fx)
     dump(out / "profile.json", p)
     render(out, rows, p, rate, 1920, 1080, total, opts)
     import writer
@@ -1133,6 +1170,7 @@ def finish(out, rows, p, rate, total, opts):
     import desk
 
     desk.export(out)
+    producer.export(out)
     import treatment
 
     treatment.export(out)
@@ -1163,7 +1201,7 @@ def verify(out, total, rows):
             "frames": total,
             "rate": qc["rate"],
             "cues": len(rows),
-            "director": 6,
+            "director": 7,
             "graphics": [
                 {"start": r["start"], "end": r["end"], "text": r["text"]} for r in rows
             ],

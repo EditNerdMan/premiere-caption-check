@@ -60,7 +60,7 @@ def matches(proposed, hits, tolerance=0.25):
     return {"proposed": len(times), "reference": len(ref), "matched": n}
 
 
-def mix(voice, music, effects, out):
+def mix(voice, music, effects, out, ambience=None, room_db=-12):
     """50 Hz sidechain follower with attack/release, common stereo peak guard."""
     with ExitStack() as stack:
 
@@ -76,7 +76,10 @@ def mix(voice, music, effects, out):
         v = read(voice)
         m = read(music)
         e = read(effects) if effects else None
-        if any(abs(v.getnframes() - x.getnframes()) > 4800 for x in [m, e] if x):
+        room = read(ambience) if ambience else None
+        if not -60 <= room_db <= 0:
+            raise ValueError("Ambient gain")
+        if any(abs(v.getnframes() - x.getnframes()) > 4800 for x in [m, e, room] if x):
             raise ValueError("Check stem sync")
         handle = stack.enter_context(Path(out).open("xb"))
         dst = stack.enter_context(wave.open(handle, "wb"))
@@ -108,6 +111,8 @@ def mix(voice, music, effects, out):
             target = 0.095 if active else 0.32
             end = gain + (target - gain) * (0.6 if gain > target else 0.045)
             x = speech + bed * np.linspace(gain, end, n)[:, None] + block(e, n)
+            if room:
+                x = x + block(room, n) * 10 ** (room_db / 20)
             if x.shape[1] == 1:
                 x = np.repeat(x, 2, axis=1)
             gain = end
@@ -182,7 +187,11 @@ def prepare(folder, source, start, movieSeconds):
             music,
         )
     result = mix(
-        folder / "program.wav", music, folder / "effects.wav", folder / "monitor.wav"
+        folder / "program.wav",
+        music,
+        folder / "effects.wav",
+        folder / "monitor.wav",
+        (folder / "ambience.wav") if (folder / "ambience.wav").is_file() else None,
     )
     result.update(meter(folder / "monitor.wav"))
     dump(folder / "mix.json", result)
@@ -285,6 +294,7 @@ def approved(folder, bank, cuefile, out):
             folder / "music.wav",
             out / "approved.wav",
             out / "monitor.wav",
+            (folder / "ambience.wav") if (folder / "ambience.wav").is_file() else None,
         )
         result.update(meter(out / "monitor.wav"))
         dump(out / "mix.json", result)

@@ -65,12 +65,14 @@ func child(_ dir:String,_ name:String)->String {
 struct Studio: View {
     @State var input=""
     @State var voice=""
+    @State var ambience=""
     @State var music=""
     @State var roster=""
     @State var genre="variety"
     @State var profile=defaultFile("profile.json")
     @State var book=defaultFile("terms.json")
     @State var pdf=""
+    @State var timing=defaultFile("timing.json")
     @State var styles=defaultFile("styles.json")
     @State var fx=defaultFile("fx")
     @State var length="60"
@@ -140,7 +142,7 @@ struct Studio: View {
         guard let n=Double(length),n>0,n.isFinite,!input.isEmpty,let dir=choose(true) else{return}
         let out=child(dir,"Director-"+UUID().uuidString.prefix(8))
         var args=["studio.py",input,out,"--seconds",length,"--genre",genre]
-        for (key,path) in [("--styles",styles),("--voice",voice),("--music",music),("--roster",roster),("--terms",book),("--pdf",pdf),("--fx",fx),("--profile",profile)] where !path.isEmpty {args += [key,path]}
+        for (key,path) in [("--rhythm",timing),("--styles",styles),("--voice",voice),("--music",music),("--ambience",ambience),("--roster",roster),("--terms",book),("--pdf",pdf),("--fx",fx),("--profile",profile)] where !path.isEmpty {args += [key,path]}
         if !allowFX || voice.isEmpty || fx.isEmpty {args.append("--mute")}
         if secondPass {args.append("--relisten")}
         task(args){_ in load(out)}
@@ -163,7 +165,7 @@ struct Studio: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"waveform.circle.fill").font(.largeTitle).foregroundStyle(.mint)
-                Text("DIRECTOR  /  06 RC").font(.title2.bold())
+                Text("DIRECTOR  /  07 BETA").font(.title2.bold())
                 Spacer()
                 Button("결과 폴더 열기"){if let dir=choose(true){load(dir)}}
                 Button("Premiere 27 패널 위치"){NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Director27.ccx")])}
@@ -176,11 +178,13 @@ struct Studio: View {
                     picker("가편 영상",$input)
                     picker("대사 WAV",$voice)
                     picker("배경음 WAV",$music)
+                    picker("현장음 WAV",$ambience)
                     picker("화자 시간표",$roster)
                     picker("프로필",$profile)
                     picker("용어집",$book)
                     picker("디자인 PDF",$pdf)
                     picker("학습 스타일",$styles)
+                    picker("연출 타이밍",$timing)
                     picker("효과음",$fx,folder:true)
                     Toggle("저신뢰 구간 다시 받아쓰기",isOn:$secondPass)
                     Toggle("시험용 효과음 자동 배치",isOn:$allowFX)
@@ -191,6 +195,7 @@ struct Studio: View {
                     Divider()
                     Text("02   작가 · 음향감독").font(.headline)
                     HStack{Button("구성안"){NSWorkspace.shared.open(URL(fileURLWithPath:package).appendingPathComponent("desk.txt"))};Button("AI 원고"){writeScript()};Button("결과 폴더"){NSWorkspace.shared.open(URL(fileURLWithPath:package))}}.disabled(package.isEmpty)
+                    Button("디자인 구조 · PDF PSD MOGRT"){if let file=choose(),let dir=choose(true){let dest=child(dir,"Design-"+UUID().uuidString+".json");task(["producer.py",file,dest]){_ in status=dest}}}
                     Button("자료 대조 · 출처 JSON 선택"){if let file=choose(){task(["desk.py",package,file]){_ in status="자료 대조 완료 · checked.json 확인"}}}.disabled(package.isEmpty)
                     Button("승인 큐시트로 효과음 출력"){renderSound()}.disabled(package.isEmpty || fx.isEmpty)
                     Text("03   검수 시간").font(.headline)
@@ -238,8 +243,8 @@ struct Studio: View {
         umask(0o077)
         let app=NSApplication.shared
         app.setActivationPolicy(.regular)
-        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:945),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Director Studio 6"
+        let window=NSWindow(contentRect:NSRect(x:0,y:0,width:930,height:1010),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.title="Director Studio 7"
         window.contentView=NSHostingView(rootView:Studio())
         let x=ProcessInfo.processInfo.environment["DIRECTOR_DISPLAY_X"].flatMap{Double($0)}
         if let screen=NSScreen.screens.first(where:{s in x.map{abs(s.frame.minX-$0)<1} ?? s.frame.contains(NSEvent.mouseLocation)}) {
