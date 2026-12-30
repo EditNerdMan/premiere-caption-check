@@ -418,6 +418,36 @@ def apply(bundle, plan, words, motion, cuts, duration, vision, out):
     }
 
 
+def validate_template(model, rows):
+    """Enable a template category only when both face and position transfer."""
+    from statistics import median
+
+    observations = {}
+    for r in rows:
+        key = r["role"] + "/" + pm.feature(r["target"])
+        sample = model.get(key)
+        if not sample or sample["episode"] == r["episode"]:
+            continue
+        error = abs(sample["center"] - r["rect"][1] - r["rect"][3] / 2) * 1080
+        observations.setdefault(key, []).append((sample["font"] == r["font"], error))
+    passed = {}
+    audit = {}
+    for key in model:
+        pairs = observations.get(key, [])
+        n = len(pairs)
+        ok = sum(font and error <= 12 for font, error in pairs)
+        accepted = n >= 10 and ok / n >= 0.95
+        if accepted:
+            passed[key] = model[key]
+        audit[key] = {
+            "samples": n,
+            "within_tolerance": ok,
+            "approved_for_preview": accepted,
+            "median_error": median(e for _, e in pairs) if n else None,
+        }
+    return passed, audit
+
+
 def main():
     import argparse
     import json
@@ -433,11 +463,27 @@ def main():
     get = sub.add_parser("restore")
     for field in ("index", "program", "project", "graphic", "output"):
         get.add_argument(field)
+    gate = sub.add_parser("validate")
+    gate.add_argument("training")
+    gate.add_argument("validation")
+    gate.add_argument("output")
     fit = sub.add_parser("fit")
     fit.add_argument("manifest")
     fit.add_argument("out")
     fit.add_argument("--program", default="unseen")
     args = parser.parse_args()
+    if args.command == "validate":
+        train, valid = [
+            json.loads(Path(p).read_text()) for p in (args.training, args.validation)
+        ]
+        if {r["episode"] for r in train} & {r["episode"] for r in valid}:
+            parser.error("Overlapping episodes")
+        if len({r["program"] for r in train + valid}) != 1:
+            parser.error("Use one program")
+        approved, audit = validate_template(style_memory(train), valid)
+        with Path(args.output).open("x") as out:
+            json.dump({"templates": approved, "audit": audit}, out)
+        return
     if args.command == "restore":
         meta = locate(
             json.loads(Path(args.index).read_text()),
@@ -485,7 +531,8 @@ def main():
         records.extend(native_context(rows))
         if "observations" in entry:
             linked_rows.extend(
-                linked(
+                dict(row, program=entry["program"])
+                for row in linked(
                     entry["episode"],
                     read("rows"),
                     read("observations"),

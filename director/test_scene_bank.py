@@ -112,3 +112,21 @@ class TestBank(unittest.TestCase):
             {"text": "잠깐만요", "at": 2, "end": 4, "id": "b", "fonts": ["Mock"]},
         ]
         self.assertEqual(next(iter(bank.native_context(rows)))["line"], "오늘은 여기서")
+
+    def test_template_drift(self):
+        m = {"speech/short": {"episode": "A", "font": "F", "center": 0.75}}
+        r = {
+            "role": "speech",
+            "episode": "B",
+            "target": "테스트",
+            "font": "F",
+            "rect": [0, 0.7, 0.5, 0.1],
+        }
+        self.assertTrue(bank.validate_template(m, [r] * 10)[0])
+        for alt in [
+            dict(r, font="G"),
+            dict(r, episode="A"),
+            dict(r, rect=[0, 0.5, 0.5, 0.1]),
+        ]:
+            self.assertFalse(bank.validate_template(m, [alt] * 10)[0])
+        self.assertFalse(bank.validate_template(m, [r] * 9)[0])
