@@ -164,6 +164,64 @@ def main():
     plan["notes"] = turns(
         s.read(src / "words.json"), s.read(src / "cuts.json"), duration, plan["notes"]
     )
+    import align
+    import pair_cues
+
+    words = s.read(src / "words.json")
+    plan["notes"] = pair_cues.write_beats(
+        words,
+        s.read(src / "cuts.json"),
+        duration,
+        plan["notes"],
+        plan["design"].get("paired"),
+    )
+    plan["listen_only"] = (
+        pair_cues.recover(
+            words,
+            align.energy(src / "program.wav"),
+            plan["decisions"],
+            pair_cues.WEIGHTS,
+            plan.get("silence", []),
+            mixed=plan["mixed"],
+        )
+        if not plan["mixed"]
+        else []
+    )
+    # Run the optional model only in its own installed environment.
+    python = s.HERE / "defaults/llm/bin/python"
+    model = s.HERE / "defaults/model"
+    if python.is_file() and model.is_dir() and "--no-writer" not in options:
+        import subprocess
+
+        draft = out / "topics.json"
+        s.dump(out / "active-style.json", plan["design"])
+        try:
+            subprocess.run(
+                [
+                    python,
+                    s.HERE / "scene_writer.py",
+                    src,
+                    out / "active-style.json",
+                    model,
+                    draft,
+                ],
+                check=True,
+                timeout=900,
+            )
+        except (subprocess.SubprocessError, OSError):
+            plan["writer"] = "unavailable"
+        else:
+            plan["notes"] = pair_cues.merge_topics(
+                plan["notes"],
+                s.read(draft),
+                s.read(src / "cuts.json"),
+                duration,
+                plan["design"].get("paired", {}).get("spacing", 8),
+            )
+            plan["writer"] = "review"
+    plan["notes"], plan["held_overlay"] = pair_cues.screen_guard(
+        plan["notes"], s.read(src / "vision.json")
+    )
     plan["script"] = [n["cue"] for n in plan["notes"]]
     plan["digest"] = fingerprint(src)
     s.dump(out / "local.json", {"source": str(src.resolve())})
@@ -171,10 +229,14 @@ def main():
     s.dump(out / "votes.json", rows_for(plan))
     s.dump(
         out / "sound.json",
-        [
-            {"at": r["at"], "why": ", ".join(r["hold"]) or "추천 · 미삽입"}
-            for r in plan["decisions"]
-        ],
+        sorted(
+            [
+                {"at": r["at"], "why": ", ".join(r["hold"]) or "추천 · 미삽입"}
+                for r in plan["decisions"]
+            ]
+            + plan["listen_only"],
+            key=lambda r: r["at"],
+        ),
     )
     if plan["script"]:
         sp.render(src, out / "Draft", plan)

@@ -41,3 +41,15 @@ The default protects mixed audio. In **연출**, enable the isolated dialogue op
 Review folders are local and may contain sensitive speech, media, paths and analysis. Keep them private and next to the source. Draft/Watch.mp4 and Draft/DirectorMix.xml contain unapproved suggestions. With no captions, the monitor plays the source and no XML is produced. Use **검토 이어가기** to restore votes. Click 채택 after editing text. Decisions save immediately. Rendering reads saved votes and rechecks source fingerprints. Only accepted and edited captions enter a new Approved folder. Check the audio, layout and source media before handoff.
 
 Adoption counts accepted plus edited over accepted, edited and rejected. Pending rows are excluded. No reviews means no rate. Timing matches with isolated effect onsets are a proxy for placement, never an editorial vote. Candidate-level accuracy omits events outside the proposal set. Compare insertion recall and false positives alongside accuracy.
+
+## Paired program references and listening cues
+
+With the local Writer environment installed the review also ranks topics from transcript windows. Only terms found in recognized speech are eligible for the constrained prompts. The language model can still select an irrelevant topic. Check each cue against the shot. Use --no-writer to skip this stage. The existing package review works without the optional model. Run only with a trusted local model.
+
+To learn a series template, align a clean and a finished clip from a training episode at corresponding picture times, compensating for edits and speed differences. Export equal arrays of 256 by 144 grayscale uint8 frames sampled every 0.25025 seconds as NumPy files. Check frame pairs manually. Run the following with the installed Python environment.
+
+    python pair_cues.py clean.npy master.npy series-design.json learned.json
+
+Select learned.json under the desktop series design control for future episodes. The measured central overlay density sets spacing and the lower-third estimate guides topic style. These measurements include graphics and motion residuals. They are not caption labels. Keep arrays, locks, transcripts and media local. Exclude evaluation episodes from training.
+
+For verified isolated dialogue only, the extra listening queue ranks word boundaries with a regularized logistic model trained on two dialogue / isolated effects pairs. Each second-stage item stays silent, never enters approved_fx and shares no automatic placement path. The budget is about six additional checks per minute. The score ranks inspection points, not mixing decisions. On mixed sources this queue is disabled. Evaluate one-to-one matches against all isolated onsets, including misses outside the proposals, and report the added review load.
