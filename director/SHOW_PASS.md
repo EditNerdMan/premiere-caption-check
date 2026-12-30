@@ -61,3 +61,20 @@ The desktop **연출** menu can learn from a selected, completed local review fo
 The file keeps per-source digests, aggregate accept/edit/reject counts per cue type, accepted lengths and the series settings. It never copies caption text into the learned statistics. Pending votes do not count. Relearning a reviewed digest replaces its statistics. The current source is excluded from its own preference scoring. After four reviewed acceptances, typical lengths affect ranking. Frequently rejected types may be held for review in held_personal. Nothing in this process approves, inserts or publishes a suggestion.
 
 Story decisions can pair an earlier question or expectation with a later response. Memory closes after a long pause or sensitive dialogue. A 45-second bound applies to setup recall. Inspect the recorded evidence and source media. This is transcript-based inference, not speaker identification. The optional extra sound queue uses a smaller review budget. Reduced load can mean more missed effects.
+
+## Private Premiere project memory
+
+Use a separate private folder outside the repository. Select one approved master sequence per episode. Exclude alternate cuts and all validation episodes before collecting observations.
+
+```sh
+python project_memory.py extract /private/a.prproj "Master A" /private/a.json
+python project_memory.py extract /private/b.prproj "Master B" /private/b.json
+python project_memory.py learn debate /private/profile.json /private/a.json /private/b.json
+python operator_review.py draft /private/input /private/review --series /private/profile.json
+```
+
+The local profile includes actual text examples and filenames. Keep it and the review folder private. Pass the same profile as the parent when saving editorial preferences. Extraction reads supported compressed projects and skips muted tracks. Native text and font tokens are best effort. Unreadable graphics, nested sequences, rendered titles, fill, stroke and transforms need visual checks. Track numbers start at one. Placement times are sequence seconds. Source in-points and parameter key times are raw ticks. Volume parameters and clip gain are raw project values, unsuitable for direct dB or loudness reporting.
+
+The learner groups titles by punctuation, length, likely role and available font. It counts one-to-one sound starts within 450 ms, retains unpaired observations in the asset catalog and collapses repeated identical text timelines. Proximity alone cannot establish intent. Use independent episodes to check both timing and exact asset choice. Distinguish known-font tests from text-only tests.
+
+When there are draft captions, archive-review.json contains suggested typography, track and duration. Existing mixes suppress sound advice. On dry inputs, repeated associations can suggest a file and timing for audition only. Verify rights, timing, dialogue clearance and final levels before insertion. The selected theme stays locked. The operator does not automatically render an inferred font or insert an archived sound.

@@ -10,7 +10,7 @@ from functools import lru_cache
 TICKS = 254016000000
 
 
-def extract(path, selection):
+def extract(path, selection, *, decisions=False):
     with gzip.open(path) as f:
         raw = f.read(600_000_001)
     if len(raw) > 600_000_000:
@@ -85,6 +85,10 @@ def extract(path, selection):
         if name in results:
             raise ValueError("Ambiguous sequence")
         data = {"graphics": [], "effects": [], "duration": 0}
+        if decisions:
+            from project_memory import observe
+
+            data.update(titles=[], sounds=[], stems=[], unreadable=0)
         for group in map(ref, s.findall("TrackGroups/TrackGroup/Second")):
             if group is None or group.tag not in ("VideoTrackGroup", "AudioTrackGroup"):
                 continue
@@ -101,6 +105,19 @@ def extract(path, selection):
                         for tag in ["Start", "End"]
                     ]
                     if end <= start:
+                        continue
+                    if decisions:
+                        observe(
+                            data,
+                            x,
+                            ref,
+                            group.tag == "VideoTrackGroup",
+                            j,
+                            start,
+                            end,
+                            list(text(x)) if group.tag == "VideoTrackGroup" else [],
+                        )
+                        data["duration"] = max(data["duration"], end)
                         continue
                     if group.tag == "VideoTrackGroup":
                         data["duration"] = max(data["duration"], end)
@@ -124,7 +141,7 @@ def extract(path, selection):
                             re.IGNORECASE,
                         ):
                             data["effects"].append([start, end, j])
-        if not data["graphics"]:
+        if not decisions and not data["graphics"]:
             raise ValueError("No readable native text")
         results[name] = data
     get.cache_clear()

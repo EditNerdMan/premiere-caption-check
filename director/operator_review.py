@@ -236,6 +236,11 @@ def main():
     plan["notes"], plan["held_overlay"] = pair_cues.screen_guard(
         plan["notes"], s.read(src / "vision.json")
     )
+    import project_memory
+
+    references = project_memory.advise(plan, duration)
+    if references:
+        s.dump(out / "archive-review.json", references)
     plan["script"] = [n["cue"] for n in plan["notes"]]
     s.dump(out / "local.json", {"source": str(src.resolve())})
     s.dump(out / "plan.json", plan)
